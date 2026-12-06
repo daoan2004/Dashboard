@@ -1,7 +1,7 @@
 import { data } from './demo-data.mjs';
 
 const DAY = 86400000;
-const fields = ['real', 'spend', 'res', 'qual', 'clo', 'rev', 'revRec', 'realRec', 'clk'];
+const fields = ['real', 'spend', 'res', 'qual', 'clo', 'rev', 'revRec', 'realRec', 'clk', 'imp'];
 export const roles = {
   leader: { label: 'Leader MKT' },
   bod: { label: 'BOD · báo cáo tổng hợp' },
@@ -31,7 +31,9 @@ export function normalize(input = {}) {
   const start = input.start || '2026-11-01', end = input.end || '2026-11-30';
   const s = dayIndex(start), e = dayIndex(end);
   if (s < 0 || e > data.end || s > e) throw new Error(`Chọn khoảng từ ${iso(0)} đến ${iso(data.end)}, ngày bắt đầu không sau ngày kết thúc`);
-  return { role, product, stream, start, end, s, e };
+  const platform=input.platform||'all';
+  if(!['all','Meta','TikTok'].includes(platform)) throw new Error('Nền tảng không hợp lệ');
+  return { role, product, stream, platform, start, end, s, e };
 }
 const divide = (a, b) => b > 0 ? a / b : null;
 function aggregate(entries, s, e) {
@@ -48,14 +50,14 @@ function aggregate(entries, s, e) {
   }
   return { ...out, resultsByType, cpr: Object.keys(resultsByType).length === 1 ? divide(out.real, out.res) : null,
     cac: divide(out.real, out.clo), roas: divide(out.rev, out.real), roasRec: divide(out.revRec, out.realRec),
-    closeRate: divide(out.clo, out.res) };
+    closeRate: divide(out.clo, out.res),ctr:divide(out.clk,out.imp),cpc:divide(out.spend,out.clk),cpm:divide(out.spend*1000,out.imp) };
 }
 const statusAt = (f, e) => f.test == null || e < f.test ? 'Đang build' : f.end != null && e >= f.end ? f.status : 'Testing';
 const change = (a, b) => a != null && b > 0 ? (a - b) / b : null;
 export function buildReport(input = {}) {
   const scope = normalize(input), role = roles[scope.role];
   const entries = data.entries.filter(e => (scope.product === 'all' || e.prod === scope.product) &&
-    (scope.stream === 'all' || e.stream === scope.stream) && (!role.owner || e.owner === role.owner));
+    (scope.stream === 'all' || e.stream === scope.stream) && (scope.platform==='all'||e.platform===scope.platform) && (!role.owner || e.owner === role.owner));
   const total = aggregate(entries, scope.s, scope.e);
   const prevEnd = scope.s - 1, prevStart = prevEnd - (scope.e - scope.s);
   const previous = prevStart >= 0 ? aggregate(entries, prevStart, prevEnd) : null;
@@ -64,7 +66,7 @@ export function buildReport(input = {}) {
   const streams = ['Ads', 'Social'].filter(s => scope.stream === 'all' || s === scope.stream)
     .map(name => ({ name, ...aggregate(entries.filter(e => e.stream === name), scope.s, scope.e) }));
   const funnels = data.funnels.filter(f => (scope.product === 'all' || f.prod === scope.product) &&
-    (scope.stream === 'all' || f.stream === scope.stream) && (!role.owner || entries.some(e => e.funnel === f.id)))
+    (scope.stream === 'all' || f.stream === scope.stream) && (scope.platform==='all'||entries.some(e=>e.funnel===f.id)) && (!role.owner || entries.some(e => e.funnel === f.id)))
     .map(f => {
       const es = entries.filter(e => e.funnel === f.id), a = aggregate(es, scope.s, scope.e);
       const recentStart = Math.max(0, scope.e - f.criteria.n + 1);
@@ -116,6 +118,7 @@ export function buildReport(input = {}) {
     real: change(total.real, previous.real), clo: change(total.clo, previous.clo),
     cac: change(total.cac, previous.cac), roas: change(total.roas, previous.roas)
   } : null, products, streams, trend,
+    platformDetail: scope.platform==='all'?null:platformDetail(entries,scope),
     funnels: scope.role === 'bod' ? [] : funnels, accounts: scope.role === 'bod' ? [] : accounts,
     insights: scope.role === 'bod' ? [{ id: 'aggregate', severity: 'info', title: 'Báo cáo tổng hợp cho BOD',
       detail: `${products.filter(p => p.real > 0).length} sản phẩm phát sinh chi tiêu trong kỳ.`,
@@ -126,3 +129,32 @@ export function buildReport(input = {}) {
       'Gợi ý chỉ để xem xét; POC không sửa ngân sách, nạp tiền hoặc đổi trạng thái phễu.'] };
 }
 export const vnd = n => n == null ? 'chưa có' : Math.round(n).toLocaleString('vi-VN') + ' ₫';
+
+function platformDetail(entries,scope) {
+  const paid=entries.filter(e=>e.kind==='ad'),role=roles[scope.role];
+  const metrics=es=>aggregate(es,scope.s,scope.e);
+  const campaigns=data.campaigns.filter(c=>paid.some(e=>e.campaign===c.id)).map(c=>{
+    const f=data.funnels.find(f=>f.id===c.funnel),status=statusAt(f,scope.e);
+    return {...c,funnelName:f.name,resultType:data.types[f.type].result,product:data.products[f.prod].name,
+      stream:f.stream,status:status==='Dừng'||status==='Đang build'?'Tắt':'Bật',...metrics(paid.filter(e=>e.campaign===c.id))};
+  });
+  const adsets=data.adsets.filter(s=>paid.some(e=>e.adset===s.id)).map(s=>({...s,...metrics(paid.filter(e=>e.adset===s.id))}));
+  const ads=data.ads.filter(a=>paid.some(e=>e.ad===a.id)).map(a=>({...a,...metrics(paid.filter(e=>e.ad===a.id))}));
+  const channels=data.channels.filter(c=>c.platform===scope.platform&&(scope.product==='all'||c.prod===scope.product)&&
+    (scope.stream==='all'||c.stream===scope.stream)&&(!role.owner||c.owner===role.owner)).map(c=>{
+      const sum=k=>c.health[k][scope.e+1]-c.health[k][scope.s];
+      return {id:c.id,name:c.name,stream:c.stream,product:data.products[c.prod].name,owner:c.owner,status:c.status,
+        followers:c.fol+c.health.fol[scope.e+1],newFollowers:sum('fol'),views:sum('views'),engagement:sum('eng'),
+        ...metrics(entries.filter(e=>e.channel===c.id&&e.prod===c.prod))};
+    });
+  const posts=data.posts.filter(p=>p.platform===scope.platform&&p.day>=scope.s&&p.day<=scope.e&&
+    (scope.product==='all'||p.product===scope.product)&&(scope.stream==='all'||p.stream===scope.stream)&&(!role.owner||p.owner===role.owner))
+    .map(p=>({...p,date:iso(p.day),channelName:data.channels.find(c=>c.id===p.channel)?.name||'—',product:data.products[p.product].name}));
+  return {name:scope.platform==='Meta'?'Facebook / Meta':'TikTok',paidTotal:metrics(paid),
+    campaigns:scope.role==='bod'?[]:campaigns,adsets:scope.role==='bod'?[]:adsets,ads:scope.role==='bod'?[]:ads,
+    channels,posts:scope.role==='bod'?[]:posts,
+    accountRows:scope.role==='bod'?[]:data.accounts.filter(a=>a.platform===scope.platform&&(scope.stream==='all'||a.stream===scope.stream)&&
+      (!role.owner||a.owner===role.owner)&&(scope.product==='all'||paid.some(e=>e.account===a.name))).map(a=>({
+        name:a.name,owner:a.owner,stream:a.stream,pay:a.pay,status:a.status,...metrics(paid.filter(e=>e.account===a.name))
+      }))};
+}

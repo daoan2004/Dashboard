@@ -1,5 +1,6 @@
 import { requestData as api } from './data-client.js';
 import { enhanceSelect } from './select-menu.js';
+import { PlatformWorkspace } from './platform-workspace.js';
 
 const $ = id => document.getElementById(id);
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
@@ -10,17 +11,27 @@ const compact = n => Math.abs(n) >= 1e9 ? (n / 1e9).toLocaleString('vi-VN', { ma
 const ratio = n => n == null ? '—' : n.toFixed(2) + 'x';
 const dateLabel = s => s.split('-').reverse().join('/');
 let report, meta, view = 'overview', reportRequest = 0;
-const filters = () => Object.fromEntries(['start', 'end', 'product', 'stream', 'role'].map(k => [k, $(k).value]));
+const platformWorkspace=new PlatformWorkspace($('view-platform'));
+const currentPlatform=()=>view==='facebook'?'Meta':view==='tiktok'?'TikTok':'all';
+const filters = () => ({...Object.fromEntries(['start', 'end', 'product', 'stream', 'role'].map(k => [k, $(k).value])),platform:currentPlatform()});
 function showError(message) { $('error').textContent = message; $('error').hidden = !message; }
 function setView(next) {
   view = next;
   const titles = { overview: ['Bức tranh vận hành.', 'Nắm hiệu suất. Nhìn ra tín hiệu. Chọn bước tiếp theo.'],
     actions: ['Tín hiệu thành hành động.', 'Ưu tiên rõ ràng, kèm số liệu và người phụ trách.'],
     funnels: ['Mỗi phễu, một góc nhìn.', 'Đánh giá chi phí, chất lượng chuyển đổi và vòng đời thử nghiệm.'],
-    finance: ['Tài chính vận hành.', 'Theo dõi doanh thu, số dư và tốc độ tiêu.'] };
-  for (const key of Object.keys(titles)) $('view-' + key).hidden = key !== next;
+    finance: ['Tài chính vận hành.', 'Theo dõi doanh thu, số dư và tốc độ tiêu.'],
+    facebook:['Facebook, nhìn sâu hiệu suất.','Theo dõi chiến dịch, kênh và nội dung trong một không gian.'],
+    tiktok:['TikTok, theo sát từng chuyển đổi.','Từ chiến dịch và video đến kết quả kinh doanh.'] };
+  for (const key of ['overview','actions','funnels','finance']) $('view-' + key).hidden = key !== next;
+  $('view-platform').hidden=!['facebook','tiktok'].includes(next);
   document.querySelectorAll('nav [data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === next));
   $('page-title').textContent = titles[next][0]; $('page-desc').textContent = titles[next][1];
+  if(location.hash!=='#'+next)history.replaceState(null,'','#'+next);
+  if(report&&report.scope.platform!==currentPlatform()) {
+    $('view-platform').innerHTML='<div class="empty">Đang tải dữ liệu nền tảng…</div>';
+    loadReport();
+  }
 }
 document.querySelectorAll('[data-view]').forEach(button => button.addEventListener('click', () => setView(button.dataset.view)));
 function delta(key, lower = false) {
@@ -57,7 +68,7 @@ function insightCard(item, index, prefix) {
 }
 function render() {
   const r = report, s = r.scope;
-  $('period-label').textContent = `${dateLabel(s.start)} — ${dateLabel(s.end)} · ${s.roleLabel}${s.comparison ? ' · So với ' + dateLabel(s.comparison.start) + ' — ' + dateLabel(s.comparison.end) : ''}`;
+  $('period-label').textContent = `${dateLabel(s.start)} — ${dateLabel(s.end)} · ${s.roleLabel}${s.platform!=='all'?' · '+(s.platform==='Meta'?'Facebook / Meta':s.platform):''}${s.comparison ? ' · So với ' + dateLabel(s.comparison.start) + ' — ' + dateLabel(s.comparison.end) : ''}`;
   $('profile-label').replaceChildren(document.createTextNode(s.roleLabel), Object.assign(document.createElement('small'), { textContent: 'Chế độ trải nghiệm' }));
   $('signal-count').textContent = r.insights.length;
   const best = [...r.products].filter(p => p.real > 0).sort((a,b) => b.roas-a.roas)[0];
@@ -76,6 +87,7 @@ function render() {
   });
   $('funnel-rows').innerHTML = r.funnels.map(f=>`<tr><td>${escapeHTML(f.name)}<small>${escapeHTML(f.stream)} · ${escapeHTML(f.resultType)}</small></td><td><span class="status ${f.status==='Proven'?'proven':f.status==='Dừng'?'stopped':''}">${f.status}</span></td><td>${compact(f.real)}</td><td>${number(f.res)}</td><td>${cash(f.cpr)}<small>Mục tiêu ${cash(f.target)}</small></td><td>${number(f.clo)}</td><td>${ratio(f.roas)}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">Không có chi tiết phễu trong phạm vi hoặc vai trò này.</td></tr>';
   renderFinance();
+  if(currentPlatform()!=='all')platformWorkspace.render(r);
 }
 function renderFinance() {
   const r=report,t=r.total;
@@ -94,12 +106,13 @@ async function loadReport() {
   const version=++reportRequest;
   showError('');
   const submit=$('filters').querySelector('button[type="submit"]'); submit.disabled=true;
+  $('export').disabled=true;
   try {
     const next=await api('/api/report?'+new URLSearchParams(filters()));
     if(version!==reportRequest)return;
     report=next; render();
   } catch(error) { if(version===reportRequest)showError(error.message); }
-  finally { if(version===reportRequest)submit.disabled=false; }
+  finally { if(version===reportRequest){submit.disabled=false;$('export').disabled=false;} }
 }
 $('filters').onsubmit=e=>{e.preventDefault();loadReport();};
 $('role').onchange=()=>{lockStream();loadReport();};
@@ -107,8 +120,9 @@ $('export').onclick=()=>{
   if(!report)return;
   const s=report.scope,t=report.total;
   const text=`DASELLA · BÁO CÁO VẬN HÀNH\nDữ liệu mô phỏng từ demo gốc · GMT+7 · VND\n${s.start} → ${s.end} · ${s.roleLabel} · Sản phẩm ${s.product} · Luồng ${s.stream}\n\nThực chi: ${cash(t.real)}\nKhách chốt: ${number(t.clo)}\nCAC: ${cash(t.cac)}\nDT tạm tính: ${cash(t.rev)}\nROAS tạm tính: ${ratio(t.roas)}\nDT đã đối soát: ${cash(t.revRec)}\nROAS đã đối soát: ${ratio(t.roasRec)}\nĐối soát đến: ${s.reconciledThrough}\n\nĐỀ XUẤT CHƯA THỰC THI\n${report.insights.map((i,n)=>`${n+1}. ${i.title}\n${i.detail}\n${i.action}\n${evidenceText(i)}`).join('\n\n')}\n\n${report.notes.join('\n')}`;
-  const url=URL.createObjectURL(new Blob(['\ufeff'+text],{type:'text/plain;charset=utf-8'}));
-  const a=document.createElement('a');a.href=url;a.download=`Dasella-${s.start}-${s.end}.txt`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  const content=text.replace('GMT+7 · VND','GMT+7 · VND\nNền tảng: '+(s.platform==='all'?'Tất cả':s.platform==='Meta'?'Facebook / Meta':'TikTok'));
+  const url=URL.createObjectURL(new Blob(['\ufeff'+content],{type:'text/plain;charset=utf-8'}));
+  const a=document.createElement('a');a.href=url;a.download=`Dasella-${s.platform}-${s.start}-${s.end}.txt`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
 try {
   meta=await api('/api/meta');
@@ -116,7 +130,13 @@ try {
   for(const p of meta.products)$('product').add(new Option(p.name,p.id));
   for(const id of ['start','end']){$(id).min=meta.minDate;$(id).max=meta.maxDate;}
   $('start').value=meta.defaultStart;$('end').value=meta.defaultEnd;
+  const initialView=location.hash.slice(1);
+  if(['overview','facebook','tiktok','actions','funnels','finance'].includes(initialView))setView(initialView);
   lockStream();
   document.querySelectorAll('select').forEach(enhanceSelect);
   await loadReport();
 } catch(error) { showError('Không tải được POC: '+error.message+'. Hãy tải lại trang hoặc kiểm tra kết nối.'); }
+window.addEventListener('hashchange',()=>{
+  const next=location.hash.slice(1);
+  if(['overview','facebook','tiktok','actions','funnels','finance'].includes(next)&&next!==view)setView(next);
+});

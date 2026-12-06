@@ -36,6 +36,18 @@ Bản Pages chỉ chứa dữ liệu giả lập; lựa chọn vai trò mô ph�
 - Bộ lọc ngày, sản phẩm, luồng và vai trò trải nghiệm; xuất báo cáo văn bản.
 - Link **Mở dashboard gốc** dẫn đến bản demo đủ 8 nhóm, 27 màn hình, 74 tab để tham khảo toàn bộ bố cục đặc tả. Các bộ lọc của bản gốc độc lập với giao diện mới.
 
+### Facebook và TikTok
+
+Hai mục riêng trên sidebar, cùng dùng bộ lọc sản phẩm/luồng/ngày/vai trò:
+
+- KPI quảng cáo trả phí và bảng Campaign → Adset (Meta) / Adgroup (TikTok) → Ads.
+- Bấm tên campaign để xem nhóm, bấm nhóm để xem quảng cáo; bỏ chip để mở lại phạm vi cấp cha.
+- Tài khoản quảng cáo, kênh/follower và hiệu suất bài đăng.
+- Tìm kiếm, sắp xếp, hàng tổng ghim và CSV cho từng bảng. Tỷ lệ tính lại từ tổng; kết quả khác loại không gộp CPR.
+- BOD chỉ xem tổng hợp sản phẩm và kênh; Media Buyer/Social chỉ xem luồng và nhân sự được gán trong POC.
+
+Tất cả vẫn là dữ liệu mẫu, không có kết nối API thật. Meta trong dữ liệu gốc chưa tách placement Facebook/Instagram. View/click/tương tác của bài là số lũy kế mô phỏng, được lọc theo ngày đăng; chưa nối bài với chuyển đổi CRM. Chỉ số kênh lấy đúng sản phẩm gán trên kênh, nên một số chuyển đổi có tài sản gắn sai sản phẩm trong demo gốc được để chưa phân bổ.
+
 ## Giới hạn POC
 
 - Giao diện mới tập trung vào các phần kể trên, chưa triển khai đầy đủ mọi chức năng trong đặc tả.

@@ -11,7 +11,7 @@ test('Pages build runs without Node APIs and matches server analytics', async ()
   assert.ok(html.includes('href="./demo.html"'));
   assert.ok(!/(src|href)="\//.test(html));
   const engine=await import('../dist/analytics.js');
-  for (const filters of [{}, {product:'B'}, {role:'bod'}, {role:'mb',product:'A'}, {start:'2026-10-01',end:'2026-10-31'}]) {
+  for (const filters of [{}, {product:'B'}, {role:'bod'}, {role:'mb',product:'A'}, {platform:'Meta'}, {platform:'TikTok',role:'bod'}, {start:'2026-10-01',end:'2026-10-31'}]) {
     assert.deepEqual(engine.buildReport(filters),buildReport(filters));
   }
   const files=await fs.readdir(new URL('../dist/',import.meta.url));
