@@ -1,3 +1,5 @@
+import { requestData as api } from './data-client.js';
+
 const $ = id => document.getElementById(id);
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
 const number = n => Math.round(n || 0).toLocaleString('vi-VN');
@@ -8,12 +10,6 @@ const ratio = n => n == null ? '—' : n.toFixed(2) + 'x';
 const dateLabel = s => s.split('-').reverse().join('/');
 let report, meta, view = 'overview', reportRequest = 0;
 const filters = () => Object.fromEntries(['start', 'end', 'product', 'stream', 'role'].map(k => [k, $(k).value]));
-async function api(path, options) {
-  const res = await fetch(path, options);
-  const value = await res.json();
-  if (!res.ok) throw new Error(value.error || 'Không thể tải dữ liệu');
-  return value;
-}
 function showError(message) { $('error').textContent = message; $('error').hidden = !message; }
 function setView(next) {
   view = next;
@@ -120,4 +116,4 @@ try {
   for(const id of ['start','end']){$(id).min=meta.minDate;$(id).max=meta.maxDate;}
   $('start').value=meta.defaultStart;$('end').value=meta.defaultEnd;
   lockStream();await loadReport();
-} catch(error) { showError('Không tải được POC: '+error.message+'. Hãy chạy npm start rồi mở địa chỉ máy chủ.'); }
+} catch(error) { showError('Không tải được POC: '+error.message+'. Hãy tải lại trang hoặc kiểm tra kết nối.'); }

@@ -12,6 +12,19 @@ npm start
 
 Mở http://127.0.0.1:3080 hoặc nhấp đúp `start-poc.cmd` để chạy máy chủ. Dừng bằng Ctrl+C. `.env` là tùy chọn, chỉ cần `PORT` nếu muốn đổi cổng.
 
+## Đưa lên GitHub Pages cho khách xem
+
+Đã có workflow `.github/workflows/pages.yml`. Bản Pages chạy hoàn toàn tĩnh, dùng cùng dữ liệu giả lập và công thức với bản Node; không cần duy trì máy chủ.
+
+1. Push mã nguồn lên nhánh `main` của repo `daoan2004/Dashboard`.
+2. Trong repo, mở **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+3. Mở tab **Actions**, chờ workflow **Deploy POC to GitHub Pages** hoàn tất. Nếu cần, bấm **Run workflow**.
+4. Khi deploy thành công, link dự kiến là https://daoan2004.github.io/Dashboard/ . Dùng URL mà job deploy trả về nếu cấu hình domain khác.
+
+Build thủ công: `npm run build`. Thư mục `dist/` chứa toàn bộ website và bản demo gốc tại `demo.html`. Để kiểm tra: `python -m http.server 3081 --bind 127.0.0.1`, rồi mở http://127.0.0.1:3081/dist/ . Không mở `dist/index.html` bằng `file://` vì trình duyệt cần tải JavaScript module qua HTTP.
+
+Bản Pages chỉ chứa dữ liệu giả lập; lựa chọn vai trò mô phỏng giao diện, không phải cơ chế bảo vệ dữ liệu. Chỉnh sửa ở bản demo gốc không phải dữ liệu dùng chung giữa các khách xem. Build không đưa `.env` hoặc khóa truy cập lên website.
+
 ## Phạm vi đã thực hiện
 
 - Tổng quan: thực chi, khách chốt, CAC, ROAS tạm tính, so kỳ trước và xu hướng theo ngày.

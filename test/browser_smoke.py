@@ -1,5 +1,6 @@
 """Optional: python test/browser_smoke.py (requires Playwright and Edge)."""
 from pathlib import Path
+import os
 from playwright.sync_api import sync_playwright
 
 root = Path(__file__).resolve().parents[1]
@@ -8,7 +9,7 @@ with sync_playwright() as p:
     page = browser.new_page(viewport={"width": 1440, "height": 1100}, device_scale_factor=1)
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto("http://127.0.0.1:3080", wait_until="networkidle")
+    page.goto(os.environ.get('POC_BASE_URL', 'http://127.0.0.1:3080'), wait_until="networkidle")
     page.locator("#kpis .kpi").first.wait_for()
     assert page.locator("#kpis .kpi").count() == 4
     page.screenshot(path=str(root / "poc-desktop.png"), full_page=True)
