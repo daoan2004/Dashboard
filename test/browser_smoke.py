@@ -20,23 +20,41 @@ with sync_playwright() as p:
     assert page.locator("#finance-kpis .kpi").count() == 4
     assert page.locator("#account-rows tr").count() > 0
     page.screenshot(path=str(root / "poc-finance.png"), full_page=True)
-    page.locator("#product").select_option("A")
-    page.locator("#filters button").click()
+    page.locator("#stream-trigger").click()
+    assert page.locator("#stream-trigger").get_attribute("aria-expanded") == "true"
+    page.locator("#stream-trigger").press("ArrowDown")
+    page.locator("#stream-trigger").press("Enter")
+    assert page.locator("#stream").input_value() == "Ads"
+    assert page.locator("#stream-menu").is_hidden()
+    page.locator("#stream-trigger").click()
+    page.locator("#stream-trigger").press("Home")
+    page.locator("#stream-trigger").press("Enter")
+    page.locator("#product-trigger").click()
+    page.locator("#product-menu [role=option]").nth(1).click()
+    page.locator('#filters button[type="submit"]').click()
     page.wait_for_function("document.querySelector('#products').children.length === 1")
     assert page.locator("#products .product-row").count() == 1
-    page.locator("#role").select_option("bod")
+    page.locator("#role-trigger").click()
+    page.locator("#role-menu [role=option]").nth(1).click()
     page.wait_for_function("document.querySelector('#period-label').textContent.includes('BOD')")
     page.locator("nav [data-view=funnels]").click()
     assert page.locator("#funnel-rows tr").count() == 1
     assert page.locator("#funnel-rows td").first.get_attribute("colspan") == "7"
-    page.locator("#role").select_option("mb")
+    page.locator("#role-trigger").click()
+    page.locator("#role-menu [role=option]").nth(2).click()
     page.wait_for_function("document.querySelector('#period-label').textContent.includes('Media Buyer')")
     assert page.locator("#stream").is_disabled()
+    assert page.locator("#stream-trigger").is_disabled()
     assert page.locator("#stream").input_value() == "Ads"
     page.set_viewport_size({"width": 390, "height": 844})
     page.locator("nav [data-view=overview]").click()
     page.screenshot(path=str(root / "poc-mobile.png"), full_page=True)
     assert not page.evaluate("document.documentElement.scrollWidth > innerWidth"), "Mobile layout overflows"
+    page.locator("#product-trigger").click()
+    menu = page.locator("#product-menu").bounding_box()
+    assert menu['x'] >= 0 and menu['x'] + menu['width'] <= 390
+    page.locator("#product-trigger").press("Escape")
+    assert page.locator("#product-menu").is_hidden()
     with page.expect_download() as download:
         page.locator("#export").click()
     assert download.value.suggested_filename.endswith(".txt")

@@ -4,7 +4,7 @@ import { data } from '../demo-data.mjs';
 const root = new URL('../', import.meta.url);
 const out = new URL('dist/', root);
 await fs.mkdir(out, { recursive: true });
-for (const name of ['app.js', 'style.css', 'data-client.js']) {
+for (const name of ['app.js', 'style.css', 'data-client.js', 'select-menu.js']) {
   await fs.copyFile(new URL('public/' + name, root), new URL(name, out));
 }
 const html = (await fs.readFile(new URL('public/index.html', root), 'utf8'))

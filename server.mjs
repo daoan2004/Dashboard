@@ -18,6 +18,7 @@ export function createServer() {
       }
       const files = { '/': ['public/index.html', 'text/html'], '/app.js': ['public/app.js', 'text/javascript'],
         '/data-client.js': ['public/data-client.js', 'text/javascript'],
+        '/select-menu.js': ['public/select-menu.js', 'text/javascript'],
         '/style.css': ['public/style.css', 'text/css'], '/demo': ['Dasella-Dashboard-MKT-demo (2).html', 'text/html'] };
       if (req.method === 'GET' && files[url.pathname]) {
         const [path, type] = files[url.pathname];

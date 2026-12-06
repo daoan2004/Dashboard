@@ -1,4 +1,5 @@
 import { requestData as api } from './data-client.js';
+import { enhanceSelect } from './select-menu.js';
 
 const $ = id => document.getElementById(id);
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
@@ -92,7 +93,7 @@ function lockStream() {
 async function loadReport() {
   const version=++reportRequest;
   showError('');
-  const submit=$('filters').querySelector('button'); submit.disabled=true;
+  const submit=$('filters').querySelector('button[type="submit"]'); submit.disabled=true;
   try {
     const next=await api('/api/report?'+new URLSearchParams(filters()));
     if(version!==reportRequest)return;
@@ -115,5 +116,7 @@ try {
   for(const p of meta.products)$('product').add(new Option(p.name,p.id));
   for(const id of ['start','end']){$(id).min=meta.minDate;$(id).max=meta.maxDate;}
   $('start').value=meta.defaultStart;$('end').value=meta.defaultEnd;
-  lockStream();await loadReport();
+  lockStream();
+  document.querySelectorAll('select').forEach(enhanceSelect);
+  await loadReport();
 } catch(error) { showError('Không tải được POC: '+error.message+'. Hãy tải lại trang hoặc kiểm tra kết nối.'); }
