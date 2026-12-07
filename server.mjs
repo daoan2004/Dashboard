@@ -5,6 +5,7 @@ import { buildReport, metadata,authorizationCatalog } from './analytics.mjs';
 import { createConnectionRouter } from './connectors/router.mjs';
 import {createAuthService,AuthError} from './auth/service.mjs';
 import {ROLE_POLICY,permissionsFor,projectReport,allows} from './auth/policy.mjs';
+import {createFacebookService} from './facebook/service.mjs';
 
 const root = new URL('./', import.meta.url);
 const send = (res, status, value) => {
@@ -12,13 +13,19 @@ const send = (res, status, value) => {
   res.end(JSON.stringify(value));
 };
 export function createServer(options = {}) {
-  const auth=createAuthService({base:()=>options.connections?.config?.base||process.env.PUBLIC_BASE_URL||`http://127.0.0.1:${process.env.PORT||3080}`,catalog:authorizationCatalog,...options.auth});
+  let facebook;
+  const catalog=()=>{const base=authorizationCatalog(),live=facebook?.catalog();return {...base,accounts:[...base.accounts,...live?.accounts||[]],channels:[...base.channels,...live?.channels||[]]};};
+  const auth=createAuthService({base:()=>options.connections?.config?.base||process.env.PUBLIC_BASE_URL||`http://127.0.0.1:${process.env.PORT||3080}`,catalog,...options.auth});
   const connections=createConnectionRouter({...options.connections,authorize:req=>auth.requirePermission(req,'manageConnections'),csrf:req=>auth.csrf(req)});
-  return http.createServer(async (req, res) => {
+  facebook=createFacebookService({auth,connections,products:()=>metadata().products,...options.facebook});
+  facebook.ready.catch(()=>{});
+  const server=http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url, 'http://localhost');
+      await facebook.ready;
       if(await auth.handle(req,res,url))return;
       if(await connections(req,res,url))return;
+      if(await facebook.handle(req,res,url))return;
       if (req.method === 'GET' && url.pathname === '/api/meta') {
         const user=await auth.principal(req),permissions=permissionsFor(user.role),meta=metadata();
         return send(res,200,{...meta,products:meta.products.filter(p=>allows(user.products,p.id)),roles:{[user.role]:{label:permissions.label,stream:permissions.stream}},auth:{mode:'session',user:{id:user.id,name:user.name,email:user.email,role:user.role}},permissions});
@@ -39,6 +46,9 @@ export function createServer(options = {}) {
         '/select-menu.js': ['public/select-menu.js', 'text/javascript'],
         '/platform-workspace.js': ['public/platform-workspace.js', 'text/javascript'],
         '/platform.css': ['public/platform.css', 'text/css'],
+        '/facebook-workspace.js':['public/facebook-workspace.js','text/javascript'],
+        '/facebook.css':['public/facebook.css','text/css'],
+        '/facebook-setup.html':['public/facebook-setup.html','text/html'],
         '/connections': ['public/connections.html', 'text/html'],
         '/connections.html': ['public/connections.html', 'text/html'],
         '/connections.js': ['public/connections.js', 'text/javascript'],
@@ -62,6 +72,8 @@ export function createServer(options = {}) {
       send(res,error instanceof AuthError?error.status:400,{error:{code:error.code||'REQUEST_FAILED',message:error instanceof SyntaxError?'JSON không hợp lệ':error.message}});
     }
   });
+  server.on('close',()=>facebook.stop());
+  return Object.assign(server,{facebook});
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.PORT || 3080);

@@ -23,4 +23,6 @@ test('Pages build runs without Node APIs and matches server analytics', async ()
   assert.ok(loginHTML.includes('data-mode="static"'));
   assert.ok(files.includes('role-policy.js'));
   assert.ok(!files.some(f=>f==='users.json'||f==='service.mjs'||f==='store.mjs'||f==='.local-data'));
+  assert.ok(files.includes('facebook-workspace.js')&&files.includes('facebook-setup.html'));
+  assert.ok(!files.includes('facebook.json')&&!files.includes('graph.mjs')&&!files.includes('report.mjs'));
 });

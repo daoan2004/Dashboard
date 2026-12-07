@@ -4,7 +4,7 @@ import { data } from '../demo-data.mjs';
 const root = new URL('../', import.meta.url);
 const out = new URL('dist/', root);
 await fs.mkdir(out, { recursive: true });
-for (const name of ['app.js', 'style.css', 'data-client.js', 'select-menu.js','platform-workspace.js','platform.css','connections.js','connections.css','login.js','login.css','auth-client.js','user-management.js']) {
+for (const name of ['app.js', 'style.css', 'data-client.js', 'select-menu.js','platform-workspace.js','platform.css','connections.js','connections.css','login.js','login.css','auth-client.js','user-management.js','facebook-workspace.js','facebook.css','facebook-setup.html']) {
   await fs.copyFile(new URL('public/' + name, root), new URL(name, out));
 }
 const html = (await fs.readFile(new URL('public/index.html', root), 'utf8'))

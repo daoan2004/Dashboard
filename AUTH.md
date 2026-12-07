@@ -39,7 +39,7 @@ Admin vào **Người dùng & quyền**:
 - Đổi quyền, phạm vi, mật khẩu hoặc khóa tài khoản sẽ thu hồi phiên của tài khoản đó; thay đổi có hiệu lực ở yêu cầu tiếp theo.
 - Không được khóa hoặc hạ quyền Admin đang hoạt động cuối cùng.
 
-Phạm vi sản phẩm/tài sản hiện gán vào dữ liệu mẫu. Tài sản thật từ connector Ads vẫn chỉ do Admin quản trị; chưa có workflow gán tài khoản API thật cho từng nhân viên.
+Phạm vi tài sản gồm dữ liệu mẫu và TKQC/Page Facebook thật sau khi Admin phát hiện tài sản. Có thể gán các ID thật trong Người dùng & quyền; backend lọc đồng thời sản phẩm, tài sản và luồng. Admin quản trị kết nối/đồng bộ/import; thành viên chỉ xem dữ liệu Facebook đã đồng bộ trong phạm vi được giao. Xem [FACEBOOK.md](./FACEBOOK.md).
 
 ## Lưu trữ và phiên đăng nhập
 

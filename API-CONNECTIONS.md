@@ -7,12 +7,14 @@
 | Nguồn | Đã chuẩn bị |
 |---|---|
 | Meta Marketing API | Facebook Login/OAuth, tùy chọn Facebook Login for Business config, token user dài hạn khi dùng luồng user thông thường, token system user từ môi trường, tài khoản quảng cáo, campaign, adset, ad, báo cáo ngày |
-| Facebook Pages | Danh sách Page được cấp quyền; cần thêm các quyền Page tương ứng |
+| Facebook Pages | Danh sách Page, Page token trong bộ nhớ, profile/follower, Page/Post Insights và bài đăng trong workspace Facebook; cần quyền Page tương ứng |
 | TikTok API for Business | OAuth advertiser, tài khoản được cấp quyền, campaign, adgroup, ad, báo cáo BASIC theo ngày |
 | Bảo vệ kết nối | Tài khoản Admin, session HttpOnly, CSRF, kiểm tra Origin/Host, OAuth state một lần gắn với trình duyệt, vault AES-256-GCM |
 | Kiểm tra dữ liệu | API Explorer đọc từng trang dữ liệu thật, kiểm tra kết nối, thời gian kiểm tra và lỗi được phân loại |
 
-**Chưa thực hiện:** đồng bộ định kỳ vào database; tự thay số mẫu của dashboard bằng số thật; gán sản phẩm/luồng/nhân sự cho tài sản thật; đọc khách từ inbox/CRM, đối soát đối tác; webhook lead; ghi/chỉnh ngân sách quảng cáo. TikTok organic/Display API và Facebook Page Insights/bài đăng cần các API/quyền riêng, chưa nằm trong connector Ads này.
+**Facebook đã có workspace dữ liệu thật:** đồng bộ thủ công/định kỳ vào kho local bền vững, gán tài sản/sản phẩm/luồng/nhân sự, Campaign → Adset → Ads, Fanpage/bài đăng, lịch nội dung, breakdown, xuất CSV và import số CRM/đối soát tổng hợp. Đọc [FACEBOOK.md](./FACEBOOK.md), mở `/facebook-setup.html` để tạo app/cấp quyền. Chưa nghiệm thu số thật khi chưa có App/token.
+
+**Chưa thực hiện:** dữ liệu thật ở Tổng quan/TikTok/tài chính tổng hợp; đồng bộ tự động với một hệ thống inbox/CRM/đối tác chưa xác định; webhook lead; ghi/chỉnh ngân sách hoặc đăng bài lên Facebook; TikTok organic/Display API. Không trộn số mẫu vào báo cáo Facebook thật.
 
 ## 1. Chuẩn bị backend
 
@@ -113,7 +115,7 @@ Tất cả endpoint dưới `/api/connections` cần session của tài khoản 
 
 `provider` là `meta` hoặc `tiktok`. ID luôn là chuỗi số, Meta bỏ tiền tố `act_` khi gửi `account_id`. `level`: `account`, `campaign`, `adset`, `ad`. Với TikTok, tên `adsets` của API nội bộ được chuyển thành `adgroup` của nền tảng.
 
-Phân trang: Meta trả `nextCursor`, gửi lại bằng `cursor`; TikTok trả `nextPage`, gửi lại bằng `page`. Backend chỉ đọc tối đa 100 dòng/trang, không tự tải tất cả tài khoản hoặc tất cả báo cáo. Trang API Explorer có nút **Trang tiếp**. Con số tài khoản ở nút kiểm tra là số trong trang đầu, không khẳng định tổng toàn bộ.
+Phân trang tại API Explorer: Meta trả `nextCursor`, gửi lại bằng `cursor`; TikTok trả `nextPage`, gửi lại bằng `page`. Các endpoint `/api/connections` chỉ đọc tối đa 100 dòng/trang; Explorer có nút **Trang tiếp**. Con số tài khoản ở nút kiểm tra là số trong trang đầu. Riêng tác vụ `/api/facebook/sync` đọc hết cursor trong giới hạn được mô tả ở FACEBOOK.md.
 
 Dùng API Explorer sau khi đăng nhập Admin để đọc thử dữ liệu. Khi gọi bằng script, thực hiện `/api/auth/login`, giữ cookie session và dùng CSRF token cho thao tác ghi; không dùng ví dụ Bearer key cũ.
 

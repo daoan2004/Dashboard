@@ -18,7 +18,8 @@ export class ProviderClient {
         const code=error?.code??body.code??response.status;
         const expired=response.status===401||(provider==='meta'&&Number(code)===190);
         const denied=response.status===403||(provider==='meta'&&[10,200].includes(Number(code)));
-        const status=expired?401:denied?403:response.status===429?429:502;
+        const throttled=response.status===429||(provider==='meta'&&[4,17,32,613,80000,80001,80002,80003,80004,80005,80006].includes(Number(code)));
+        const status=expired?401:denied?403:throttled?429:502;
         throw new ConnectorError(status,expired?'REAUTHORIZE_REQUIRED':denied?'PROVIDER_PERMISSION_DENIED':status===429?'RATE_LIMITED':'PROVIDER_ERROR',
           expired?'Token không còn hợp lệ. Cấp quyền lại.':denied?'Ứng dụng hoặc người cấp quyền chưa có quyền đọc dữ liệu này.':status===429?'Nền tảng giới hạn tần suất. Thử lại sau.':'Nền tảng chưa xử lý được yêu cầu. Kiểm tra quyền, phiên bản API và cấu hình.',
           {provider,upstreamCode:/^\d{1,12}$/.test(String(code))?String(code):'unknown'});

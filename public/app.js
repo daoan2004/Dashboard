@@ -3,6 +3,7 @@ import { enhanceSelect } from './select-menu.js';
 import { PlatformWorkspace } from './platform-workspace.js';
 import {UserManagement} from './user-management.js';
 import {demoMode,getSession,logout,approveExport} from './auth-client.js';
+import {FacebookWorkspace} from './facebook-workspace.js';
 
 const $ = id => document.getElementById(id);
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
@@ -15,13 +16,16 @@ const dateLabel = s => s.split('-').reverse().join('/');
 let report, meta, view = 'overview', reportRequest = 0,permissions;
 const platformWorkspace=new PlatformWorkspace($('view-platform'));
 const userManagement=new UserManagement($('view-users'));
+const facebookWorkspace=new FacebookWorkspace($('view-facebook-live'));
+let facebookSource=demoMode()?'demo':'live';
+const liveFacebook=()=>view==='facebook'&&facebookSource==='live';
 const currentPlatform=()=>view==='facebook'?'Meta':view==='tiktok'?'TikTok':'all';
 const filters = () => ({...Object.fromEntries(['start', 'end', 'product', 'stream', 'role'].map(k => [k, $(k).value])),platform:currentPlatform(),view});
 function applyPermissions(){
   permissions=meta.permissions||meta.rolePolicy?.[$('role').value]||permissions;
   document.querySelectorAll('[data-view]').forEach(button=>button.hidden=!permissions.views.includes(button.dataset.view)||(demoMode()&&button.dataset.view==='users'));
   $('connections-link').hidden=!permissions.manageConnections;
-  $('export').hidden=!permissions.canExport||['users','access'].includes(view);
+  $('export').hidden=!permissions.canExport||['users','access'].includes(view)||liveFacebook();
   $('account-rows').closest('article').hidden=['summary','none'].includes(permissions.financeMode);
   $('finance-kpis').hidden=['balances','none'].includes(permissions.financeMode);
   $('revenue-rows').closest('article').hidden=['balances','none'].includes(permissions.financeMode);
@@ -29,6 +33,7 @@ function applyPermissions(){
 }
 function showError(message) { $('error').textContent = message; $('error').hidden = !message; }
 function setView(next) {
+  const wasLiveFacebook=liveFacebook();
   if(permissions&&!permissions.views.includes(next))next=permissions.views[0];
   view = next;
   const titles = { overview: ['Bức tranh vận hành.', 'Nắm hiệu suất. Nhìn ra tín hiệu. Chọn bước tiếp theo.'],
@@ -41,20 +46,31 @@ function setView(next) {
     access:['Không gian làm việc của bạn.','Tính năng được hiển thị theo vai trò đã được cấp.'] };
   for (const key of ['overview','actions','funnels','finance','users','access']) $('view-' + key).hidden = key !== next;
   $('view-platform').hidden=!['facebook','tiktok'].includes(next);
+  $('view-facebook-source').hidden=next!=='facebook';
+  $('view-facebook-live').hidden=!liveFacebook();
+  facebookWorkspace.setVisible(liveFacebook());
+  $('facebook-source-live').disabled=demoMode();
+  $('facebook-source-live').setAttribute('aria-pressed',String(facebookSource==='live'));
+  $('facebook-source-demo').setAttribute('aria-pressed',String(facebookSource==='demo'));
+  $('facebook-source-note').textContent=demoMode()?'GitHub Pages dùng dữ liệu mẫu. Dữ liệu thật chạy trên Node backend.':facebookSource==='live'?'Dữ liệu Facebook thật theo phạm vi được cấp. Tổng quan/TikTok vẫn là dữ liệu mẫu.':'Dữ liệu mô phỏng, không dùng để đối chiếu Ads Manager.';
+  document.querySelector('footer span:last-child').textContent=liveFacebook()?'Facebook · dữ liệu đồng bộ từ Meta và số nội bộ được nhập':'Dữ liệu mẫu đến 01/12/2026 · Đối soát đến 31/10/2026';
   document.querySelectorAll('nav [data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === next));
   $('page-title').textContent = titles[next][0]; $('page-desc').textContent = titles[next][1];
   if(location.hash!=='#'+next)history.replaceState(null,'','#'+next);
-  $('filters').hidden=['users','access'].includes(next);
-  document.querySelector('.context-line').hidden=['users','access'].includes(next);
-  $('export').hidden=!permissions?.canExport||['users','access'].includes(next);
+  $('filters').hidden=['users','access'].includes(next)||liveFacebook();
+  document.querySelector('.context-line').hidden=['users','access'].includes(next)||liveFacebook();
+  $('export').hidden=!permissions?.canExport||['users','access'].includes(next)||liveFacebook();
+  if(liveFacebook()){$('view-platform').hidden=true;reportRequest++;facebookWorkspace.load();return;}
   if(next==='users'){userManagement.load();return;}
   if(next==='access')return;
-  if(report&&report.scope.platform!==currentPlatform()) {
+  if(wasLiveFacebook||(report&&report.scope.platform!==currentPlatform())) {
     $('view-platform').innerHTML='<div class="empty">Đang tải dữ liệu nền tảng…</div>';
     loadReport();
   }
 }
 document.querySelectorAll('[data-view]').forEach(button => button.addEventListener('click', () => setView(button.dataset.view)));
+$('facebook-source-demo').onclick=()=>{facebookSource='demo';setView('facebook');loadReport();};
+$('facebook-source-live').onclick=()=>{if(!demoMode()){facebookSource='live';setView('facebook');}};
 function delta(key, lower = false) {
   const v = report.changes?.[key];
   if (v == null) return '<span>Chưa đủ dữ liệu kỳ so sánh</span>';
@@ -90,7 +106,7 @@ function insightCard(item, index, prefix) {
 function render() {
   const r = report, s = r.scope;
   $('period-label').textContent = `${dateLabel(s.start)} — ${dateLabel(s.end)} · ${s.roleLabel}${s.platform!=='all'?' · '+(s.platform==='Meta'?'Facebook / Meta':s.platform):''}${s.comparison ? ' · So với ' + dateLabel(s.comparison.start) + ' — ' + dateLabel(s.comparison.end) : ''}`;
-  $('profile-label').replaceChildren(document.createTextNode(s.roleLabel), Object.assign(document.createElement('small'), { textContent: 'Chế độ trải nghiệm' }));
+  $('profile-label').replaceChildren(document.createTextNode(s.roleLabel), Object.assign(document.createElement('small'), { textContent: demoMode()?'Chế độ trải nghiệm':'Phiên đăng nhập' }));
   $('signal-count').textContent = r.insights.length;
   const best = [...r.products].filter(p => p.real > 0).sort((a,b) => b.roas-a.roas)[0];
   $('briefing-copy').textContent = best ? `${best.name} dẫn đầu ROAS tạm tính (${ratio(best.roas)}). ${r.insights.filter(i=>i.severity==='high').length} tín hiệu cần xem xét; đối chiếu chất lượng khách trước khi thay đổi ngân sách.` : 'Chưa có chi tiêu trong phạm vi này. Hãy thử mở rộng khoảng thời gian hoặc chọn sản phẩm khác.';
@@ -125,6 +141,7 @@ function lockStream() {
 }
 async function loadReport() {
   if(['users','access'].includes(view))return;
+  if(liveFacebook()){await facebookWorkspace.load();return;}
   const version=++reportRequest;
   showError('');
   const submit=$('filters').querySelector('button[type="submit"]'); submit.disabled=true;

@@ -52,9 +52,9 @@ export function createConnectionRouter(options={}){
         missing:[...(!c.id?[`${provider.toUpperCase()}_APP_ID`]:[]),...(!c.secret?[`${provider.toUpperCase()}_APP_SECRET`]:[])],
         scope:provider==='meta'?c.scopes:[],capabilities:provider==='meta'?['accounts','campaigns','adsets','ads','insights','pages']:['accounts','campaigns','adsets','ads','insights']};
     }
-    return {mode:'backend',providers,notes:['Đây là kết nối quản trị dùng chung một workspace.','Trạng thái có token chưa đồng nghĩa đã kiểm tra quyền trên nền tảng.','POC dashboard vẫn dùng dữ liệu mẫu; dữ liệu thật được xem riêng tại API Explorer.']};
+    return {mode:'backend',providers,notes:['Đây là kết nối quản trị dùng chung một workspace.','Trạng thái có token chưa đồng nghĩa đã kiểm tra quyền trên nền tảng.','Facebook có workspace dữ liệu thật và đồng bộ riêng; Tổng quan/TikTok vẫn dùng dữ liệu mẫu. API Explorer đọc trực tiếp từng trang nguồn.']};
   }
-  return async function handle(req,res,url){
+  const handle=async function handle(req,res,url){
     if(!url.pathname.startsWith('/api/connections'))return false;
     try{
       prune();
@@ -124,4 +124,5 @@ export function createConnectionRouter(options={}){
       return true;
     }
   };
+  return Object.assign(handle,{client,tokenFor,config});
 }

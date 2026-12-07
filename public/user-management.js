@@ -8,6 +8,15 @@ export class UserManagement {
     try{
       if(!this.ready){
         this.catalog=await authRequest('/api/users/catalog');this.setup();this.ready=true;
+      }else{
+        const next=await authRequest('/api/users/catalog');
+        for(const key of ['products','accounts','channels'])if(JSON.stringify(next[key])!==JSON.stringify(this.catalog[key])){
+          const group=this.host.querySelector(`[data-scope="${key}"]`),checked=[...group.querySelectorAll('input:checked')].map(i=>i.value);
+          group.querySelectorAll('label').forEach(el=>el.remove());
+          group.insertAdjacentHTML('beforeend','<label><input type="checkbox" value="*">Tất cả</label>'+next[key].map(item=>`<label><input type="checkbox" value="${esc(item.id)}">${esc(item.name)}</label>`).join(''));
+          this.setScope(key,checked);
+        }
+        this.catalog=next;
       }
       await this.refresh();
     }catch(error){this.host.textContent=error.message;}
@@ -24,7 +33,7 @@ export class UserManagement {
     this.host.querySelector('[data-new-user]').onclick=()=>{this.edit(null);this.form.elements.name.focus();};
     this.host.querySelector('[data-cancel-user]').onclick=()=>this.edit(null);
     this.form.elements.role.onchange=()=>this.defaults(this.form.elements.role.value);
-    this.host.querySelectorAll('fieldset input').forEach(input=>input.onchange=()=>{
+    this.form.addEventListener('change',event=>{const input=event.target;if(!input.matches('fieldset input'))return;
       const group=input.closest('fieldset');if(input.value==='*'&&input.checked)group.querySelectorAll('input:not([value="*"])').forEach(i=>i.checked=false);
       else if(input.checked)group.querySelector('[value="*"]').checked=false;
     });

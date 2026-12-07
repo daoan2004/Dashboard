@@ -114,9 +114,10 @@ export function enhanceSelect(select) {
     }
   };
   select.addEventListener('change', sync);
-  new MutationObserver(sync).observe(select, { attributes: true, attributeFilter: ['disabled'], childList: true, subtree: true });
+  const observer=new MutationObserver(sync);
+  observer.observe(select, { attributes: true, attributeFilter: ['disabled'], childList: true, subtree: true });
   sync();
-  return { sync };
+  return { sync,destroy(){close();observer.disconnect();clearTimeout(prefixTimer);select.removeEventListener('change',sync);menu.remove();wrapper.remove();delete select.dataset.enhanced;select.hidden=false;select.removeAttribute('aria-hidden');select.removeAttribute('tabindex');} };
 }
 
 document.addEventListener('pointerdown', event => {

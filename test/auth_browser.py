@@ -74,6 +74,10 @@ try:
         assert buyer_context.request.get(base+'/api/users').status==403
         assert buyer_context.request.get(base+'/api/connections/status').status==403
         buyer.locator('nav [data-view=facebook]').click()
+        buyer.locator('#fb-filters').wait_for()
+        assert buyer.locator('#fb-export').is_hidden()
+        assert buyer.locator('[data-fb-tab=pages]').count()==0
+        buyer.locator('#facebook-source-demo').click()
         buyer.locator('.platform-hero.facebook').wait_for()
         assert buyer.locator('[data-ptab=channels]').count()==0
         assert buyer.locator('[data-ptab=posts]').count()==0

@@ -1,6 +1,6 @@
 # Dasella — POC Dashboard vận hành MKT
 
-Bản chạy thử dựa trên đặc tả `Khung-Dashboard-Van-hanh-MKT (2).md` và dữ liệu giả lập của `Dasella-Dashboard-MKT-demo (2).html`. Hai file gốc được giữ nguyên. Không có chatbot, kết nối AI hoặc yêu cầu API key.
+Bản chạy thử dựa trên đặc tả `Khung-Dashboard-Van-hanh-MKT (2).md` và dữ liệu giả lập của `Dasella-Dashboard-MKT-demo (2).html`. Hai file gốc được giữ nguyên. Facebook có workspace dữ liệu thật trên backend, cần cấu hình app/token Meta. Không có chatbot hoặc kết nối AI.
 
 ## Chạy
 
@@ -17,6 +17,8 @@ Mở http://127.0.0.1:3080 hoặc nhấp đúp `start-poc.cmd` để chạy máy
 Đã có backend Facebook/Meta Ads và TikTok Ads với OAuth, token mã hóa, API đọc tài khoản/campaign/nhóm/ad/báo cáo ngày và trang quản trị tại `/connections.html`. Mở **Kết nối API** trên giao diện để xem cách thiết lập. Hướng dẫn và danh sách endpoint trong [API-CONNECTIONS.md](./API-CONNECTIONS.md).
 
 Backend kết nối cần khóa và ứng dụng thật trong `.env`; chưa được xác minh với tài khoản thực nếu chưa cấu hình. GitHub Pages vẫn chạy POC dữ liệu mẫu. Không tự trộn dữ liệu quảng cáo thật với CRM/doanh thu mẫu.
+
+**Facebook thật:** mở `/#facebook` → Dữ liệu thật. Có đồng bộ Ads/Fanpage, Page/post insights, phân bổ tài sản, lịch nội dung, import CRM, breakdown và CSV theo quyền. Đọc [FACEBOOK.md](./FACEBOOK.md); hướng dẫn tạo Meta App tại `/facebook-setup.html`. Tổng quan/TikTok/tài chính tổng hợp vẫn dùng mẫu.
 
 ## Đưa lên GitHub Pages cho khách xem
 
@@ -52,7 +54,7 @@ Hai mục riêng trên sidebar, cùng dùng bộ lọc sản phẩm/luồng/ngà
 - Tìm kiếm, sắp xếp, hàng tổng ghim và CSV cho từng bảng. Tỷ lệ tính lại từ tổng; kết quả khác loại không gộp CPR.
 - BOD chỉ xem tổng hợp sản phẩm và kênh; Media Buyer/Social chỉ xem luồng và nhân sự được gán trong POC.
 
-Tất cả vẫn là dữ liệu mẫu, không có kết nối API thật. Meta trong dữ liệu gốc chưa tách placement Facebook/Instagram. View/click/tương tác của bài là số lũy kế mô phỏng, được lọc theo ngày đăng; chưa nối bài với chuyển đổi CRM. Chỉ số kênh lấy đúng sản phẩm gán trên kênh, nên một số chuyển đổi có tài sản gắn sai sản phẩm trong demo gốc được để chưa phân bổ.
+Chế độ **Dữ liệu mẫu** và GitHub Pages dùng dữ liệu giả lập; Meta trong mẫu chưa tách Facebook/Instagram, post metrics là lũy kế mô phỏng. Facebook trên Node mặc định mở **Dữ liệu thật**, có kho đồng bộ, bộ lọc publisher, Page/post metrics và import kết quả CRM theo phạm vi. Xem [FACEBOOK.md](./FACEBOOK.md).
 
 ## Giới hạn POC
 
@@ -63,7 +65,7 @@ Tất cả vẫn là dữ liệu mẫu, không có kết nối API thật. Meta 
 - Kỳ so sánh là kỳ liền kề cùng số ngày; thiếu trọn kỳ thì không so sánh.
 - Đánh giá phễu dùng N ngày đến cuối kỳ. CPR vượt ngưỡng là tín hiệu kiểm tra, chưa kết luận suy giảm liên tục N ngày. Chi test chỉ gồm thực chi quảng cáo, chưa cộng chi phí build.
 - Số dư thuộc toàn tài khoản gắn với sản phẩm được chọn, chưa phân bổ riêng giữa các sản phẩm dùng chung.
-- Chưa có import/đối soát báo cáo thật, quy trình duyệt, lưu trạng thái nghiệp vụ hoặc triển khai backend lên internet. Nhật ký tài khoản/xuất đã có. Khuyến nghị chưa được thực thi. Mặc định máy chủ chỉ lắng nghe trên `127.0.0.1`.
+- Facebook có kho đồng bộ, lịch nội dung và import số nội bộ/đối soát tổng hợp. Chưa tự nối một hệ thống CRM/đối tác chưa xác định, chưa có workflow nghiệp vụ đầy đủ cho các module khác hoặc triển khai backend lên internet. Khuyến nghị chưa được thực thi. Mặc định máy chủ chỉ lắng nghe trên `127.0.0.1`.
 
 ## Kiểm tra
 

@@ -3,7 +3,7 @@
 <body><main class="connection-page">
 <a class="back" href="./">← Dashboard</a>
 <div class="page-heading"><div><span class="eyebrow">DASELLA / DATA CONNECTIONS</span><h1>Kết nối nguồn dữ liệu.</h1><p>Cấp quyền đọc Facebook/Meta và TikTok Ads từ máy chủ của bạn.</p></div><span class="readonly">CHỈ ĐỌC</span></div>
-<div class="notice">Dashboard POC vẫn dùng dữ liệu mẫu. Kết nối này dùng API thật và xem dữ liệu riêng bên dưới; chưa tự ghép với CRM, sản phẩm hoặc đối soát.</div>
+<div class="notice">Facebook có workspace dữ liệu thật: <a href="./#facebook">mở Facebook →</a> để gán tài sản, đồng bộ và nhập số nội bộ. API Explorer bên dưới đọc trực tiếp từng trang Meta/TikTok. Tổng quan/TikTok vẫn dùng mẫu. <a href="./facebook-setup.html">Hướng dẫn tạo Meta App →</a></div>
 <div id="connection-message" role="status" aria-live="polite" hidden></div>
 <section id="static-guide" class="panel" hidden><h2>Bản GitHub Pages đang chạy tĩnh</h2><p>App Secret và token cần ở backend. Mở trang này trên máy chủ Node.js bằng <code>npm start</code>, tại <code>http://127.0.0.1:3080/connections.html</code>.</p><p>Khi triển khai backend HTTPS, đăng ký URL callback của backend trong hai ứng dụng. Không dùng URL GitHub Pages làm nơi nhận và lưu token.</p><a href="https://github.com/daoan2004/Dashboard/blob/main/API-CONNECTIONS.md" target="_blank" rel="noopener">Xem hướng dẫn thiết lập →</a></section>
 <section id="connection-login" class="panel" hidden><h2>Chỉ dành cho Admin</h2><p>Đăng nhập bằng tài khoản Admin của workspace để quản lý kết nối. Khóa quản trị kết nối cũ không thay thế tài khoản và quyền truy cập.</p><a href="./login.html">Đăng nhập workspace →</a></section>

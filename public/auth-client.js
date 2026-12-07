@@ -10,7 +10,7 @@ export async function authRequest(path,{method='GET',body}={}){
   const response=await fetch('.'+path,{method,credentials:'same-origin',headers,...(body?{body:JSON.stringify(body)}:{})});
   const data=await response.json();
   if(!response.ok){
-    if(response.status===401)location.replace('./login.html');
+    if(response.status===401&&['LOGIN_REQUIRED','SESSION_REVOKED','ADMIN_REQUIRED'].includes(data.error?.code))location.replace('./login.html');
     if(data.error?.code==='PASSWORD_CHANGE_REQUIRED')location.replace('./login.html#password');
     throw Object.assign(new Error(data.error?.message||'Không thực hiện được thao tác.'),{code:data.error?.code,status:response.status});
   }
