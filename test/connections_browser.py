@@ -9,11 +9,12 @@ key='browser-test-admin-key-only-32-characters-long'
 node_script=r'''
 import {createServer} from './server.mjs';
 import {configFromEnv} from './connectors/security.mjs';
+import {UserStore} from './auth/store.mjs';
 const config=configFromEnv({CONNECTOR_ADMIN_KEY:'browser-test-admin-key-only-32-characters-long',META_APP_ID:'100',META_APP_SECRET:'test',TIKTOK_APP_ID:'200',TIKTOK_APP_SECRET:'test'});
 const records={meta:{accessToken:'MOCK-META-TOKEN'},tiktok:{accessToken:'MOCK-TIKTOK-TOKEN'}};
 const vault={get:async key=>records[key],update:async(key,value)=>{records[key]=value;},key(){}};
 const client={accounts:async()=>({rows:[{id:'123',name:'Browser fixture'}]}),read:async(provider,resource)=>({rows:resource==='accounts'?[{id:'123',name:'Browser fixture',currency:'VND',timezone:'Asia/Ho_Chi_Minh'}]:[{id:'456',name:'Read-only campaign'}]})};
-const server=createServer({connections:{config,vault,client}});
+const server=createServer({auth:{base:()=>config.base,bootstrapKey:'browser-test-admin-key-only-32-characters-long',store:new UserStore(null)},connections:{config,vault,client}});
 server.listen(0,'127.0.0.1',()=>{config.base='http://127.0.0.1:'+server.address().port;console.log(config.base);});
 '''
 server=subprocess.Popen(['node','--input-type=module','-e',node_script],cwd=root,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
@@ -25,14 +26,18 @@ try:
         page=browser.new_page(viewport={'width':1366,'height':1000})
         errors=[]
         page.on('pageerror',lambda e:errors.append(str(e)))
+        page.goto(base+'/login.html',wait_until='networkidle')
+        page.locator('#setup-form').wait_for()
+        page.locator('#setup-form [name=name]').fill('Browser Admin')
+        page.locator('#setup-form [name=email]').fill('admin@browser.test')
+        page.locator('#setup-form [name=password]').fill('Browser-test-password-12345')
+        page.locator('#setup-form [name=setupKey]').fill(key)
+        page.locator('#setup-form button').click()
+        page.locator('#kpis .kpi').first.wait_for()
         page.goto(base+'/connections.html',wait_until='networkidle')
-        assert page.locator('#connection-login').is_visible()
-        page.locator('#admin-key').fill(key)
-        page.locator('#connection-login button').click()
         page.locator('#connection-workspace').wait_for()
         assert page.locator('#provider-cards .provider-card').count()==2
-        assert page.locator('#admin-key').input_value()==''
-        assert any(c['httpOnly'] for c in page.context.cookies() if c['name']=='dasella_connector_session')
+        assert any(c['httpOnly'] for c in page.context.cookies() if c['name']=='dasella_session')
         page.locator('[data-test=meta]').click()
         page.wait_for_function("document.querySelector('#connection-message').classList.contains('success')")
         page.locator('#live-read').click()
@@ -49,8 +54,8 @@ try:
         page.set_viewport_size({'width':390,'height':844})
         assert not page.evaluate('document.documentElement.scrollWidth>innerWidth')
         page.locator('#connection-logout').click()
-        page.locator('#connection-login').wait_for()
-        assert page.locator('#live-result').inner_text().find('Read-only campaign')==-1
+        page.locator('#login-form').wait_for()
+        assert 'Read-only campaign' not in page.locator('body').inner_text()
         static=browser.new_page()
         static_calls=[]
         static.on('request',lambda r:static_calls.append(r.url) if '/api/connections/' in r.url else None)

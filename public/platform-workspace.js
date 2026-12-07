@@ -1,3 +1,4 @@
+import {approveExport} from './auth-client.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const number=n=>n==null?'—':Math.round(n).toLocaleString('vi-VN');
 const money=n=>n==null?'—':number(n)+' ₫';
@@ -16,19 +17,19 @@ const totalRows=rows=>{
     for(const [key,val]of Object.entries(row.resultsByType||{}))t.resultsByType[key]=(t.resultsByType[key]||0)+val;
   }
   return {...t,cpr:Object.keys(t.resultsByType).length===1&&t.res?t.real/t.res:null,cac:t.clo?t.real/t.clo:null,
-    roas:t.real?t.rev/t.real:null,ctr:t.imp?t.clk/t.imp:null,cpc:t.clk?t.spend/t.clk:null,cpm:t.imp?t.spend/t.imp*1000:null};
+    roas:t.real?t.rev/t.real:null,roasRec:t.realRec?t.revRec/t.realRec:null,ctr:t.imp?t.clk/t.imp:null,cpc:t.clk?t.spend/t.clk:null,cpm:t.imp?t.spend/t.imp*1000:null};
 };
 export class PlatformWorkspace {
   constructor(host){this.host=host;this.signature='';this.tab='campaigns';this.campaign=null;this.adset=null;this.query='';this.sort=null;}
   render(report){
     this.report=report;this.data=report.platformDetail;
     const signature=JSON.stringify(report.scope);
-    if(signature!==this.signature){this.signature=signature;this.campaign=null;this.adset=null;this.query='';this.sort=null;this.tab=report.scope.role==='bod'?'products':'campaigns';}
+    if(signature!==this.signature){this.signature=signature;this.campaign=null;this.adset=null;this.query='';this.sort=null;this.tab=report.permissions?.platformTabs[0]||(report.scope.role==='bod'?'products':'campaigns');}
     this.draw();
   }
   config(){
     const d=this.data,meta=this.report.scope.platform==='Meta';
-    if(this.tab==='products')return {title:'Hiệu quả theo sản phẩm',rows:this.report.products,cols:[{key:'name',label:'Sản phẩm'},real,result,closed,cac,roas]};
+    if(this.tab==='products')return {title:'Hiệu quả theo sản phẩm',rows:this.report.products,cols:[{key:'name',label:'Sản phẩm'},real,result,closed,cac,metric('revRec','DT đã đối soát'),metric('roasRec','ROAS đã đối soát',multiple),roas]};
     if(this.tab==='channels')return {title:'Kênh & hiệu quả chuyển đổi',note:'Follower lấy tại cuối kỳ; view và tương tác là chỉ số trong kỳ. Chuyển đổi chỉ tính đúng sản phẩm được gán cho kênh; số không gán được chưa phân bổ vào kênh.',rows:d.channels,cols:[{key:'name',label:meta?'Facebook Page':'Tài khoản TikTok'},{key:'product',label:'Sản phẩm'},{key:'stream',label:'Luồng'},metric('followers','Follower cuối kỳ',number),metric('newFollowers','Follower mới',number),metric('views','View',number),metric('engagement','Tương tác',number),real,result,closed,cac]};
     if(this.tab==='accounts')return {title:'Tài khoản quảng cáo',rows:d.accountRows,cols:[{key:'name',label:'TKQC'},{key:'owner',label:'Phụ trách'},{key:'stream',label:'Luồng'},{key:'status',label:'Trạng thái'},{key:'pay',label:'Thanh toán'},spend,real,result,cpr,closed]};
     if(this.tab==='posts')return {title:'Hiệu suất bài đăng',note:'Lọc theo ngày xuất bản. View/tương tác/click là số lũy kế mô phỏng của bài, không phải số phát sinh trong kỳ và chưa nối với số chuyển đổi CRM.',rows:d.posts,cols:[{key:'title',label:'Nội dung'},{key:'channelName',label:'Kênh'},{key:'date',label:'Ngày đăng'},{key:'format',label:'Định dạng'},{key:'status',label:'Trạng thái'},metric('views','View lũy kế',number),metric('engagement','Tương tác lũy kế',number),metric('clicks','Click lũy kế',number)]};
@@ -39,7 +40,7 @@ export class PlatformWorkspace {
   draw(){
     const d=this.data;if(!d)return;
     const meta=this.report.scope.platform==='Meta',bod=this.report.scope.role==='bod',t=d.paidTotal;
-    const tabs=bod?[['products','Tổng hợp sản phẩm'],['channels','Kênh']]:[['campaigns','Chiến dịch'],['adsets',meta?'Nhóm quảng cáo · Adset':'Nhóm quảng cáo · Adgroup'],['ads','Quảng cáo'],['accounts','Tài khoản'],['channels',meta?'Page & Kênh':'Kênh TikTok'],['posts','Bài đăng']];
+    const tabs=(bod?[['products','Tổng hợp sản phẩm'],['channels','Kênh']]:[['campaigns','Chiến dịch'],['adsets',meta?'Nhóm quảng cáo · Adset':'Nhóm quảng cáo · Adgroup'],['ads','Quảng cáo'],['accounts','Tài khoản'],['channels',meta?'Page & Kênh':'Kênh TikTok'],['posts','Bài đăng']]).filter(([key])=>!this.report.permissions||this.report.permissions.platformTabs.includes(key));
     const mixed=Object.keys(t.resultsByType).length>1;
     this.host.innerHTML=`<div class="platform-hero ${meta?'facebook':'tiktok'}"><span class="platform-logo">${meta?'f':'♪'}</span><div><span class="platform-eyebrow">KHÔNG GIAN NỀN TẢNG</span><h2>${d.name}</h2><p>${meta?'Dữ liệu Meta trong demo, chưa tách placement Facebook / Instagram.':'Theo dõi quảng cáo, tài khoản và nội dung TikTok.'}</p></div><span class="platform-source"><i></i>Dữ liệu mẫu · chưa kết nối API</span></div>
       <div class="kpis platform-kpis">${[['Chi nền tảng',compact(t.spend),'Quảng cáo trả phí'],['Kết quả nội bộ',mixed?'Nhiều loại KQ':number(t.res),esc(results(t))],['Khách chốt',number(t.clo),'Từ quảng cáo · dữ liệu mô phỏng'],['ROAS tạm tính',multiple(t.roas),'DT tạm tính / thực chi']].map(([label,value,note])=>`<article class="kpi"><div class="kpi-top">${label}</div><div class="kpi-value ${label==='Kết quả nội bộ'&&mixed?'mixed-result':''}">${value}</div><div class="kpi-bottom">${note}</div></article>`).join('')}</div>
@@ -58,6 +59,7 @@ export class PlatformWorkspace {
     });
     this.host.querySelector('input[type=search]').oninput=event=>{this.query=event.target.value;this.drawTable();};
     this.host.querySelector('[data-platform-csv]').onclick=()=>this.exportCSV();
+    this.host.querySelector('[data-platform-csv]').hidden=this.report.permissions?.canExport===false;
     this.drawTable();
   }
   drawTable(){
@@ -83,7 +85,9 @@ export class PlatformWorkspace {
       this.query='';this.sort=null;this.draw();
     });
   }
-  exportCSV(){
+  async exportCSV(){
+    if(this.report.permissions?.canExport===false)return;
+    try{await approveExport(this.report.scope.platform==='Meta'?'facebook':'tiktok','csv');}catch(error){this.host.querySelector('#platform-note').textContent=error.message;return;}
     const fmt=(c,row)=>c.fmt?c.fmt(row[c.key],row):row[c.key]??'';
     const total=totalRows(this.rows);
     const lines=[this.cols.map(c=>c.label),this.cols.map((c,i)=>i===0?'Tổng '+this.rows.length+' dòng':c.numeric?fmt(c,total):''),...this.rows.map(r=>this.cols.map(c=>fmt(c,r)))];

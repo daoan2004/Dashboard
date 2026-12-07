@@ -24,6 +24,7 @@ export function createConnectionRouter(options={}){
     const fetchSite=req.headers['sec-fetch-site'];if(fetchSite==='cross-site')fail(403,'ORIGIN_DENIED','Không nhận yêu cầu từ website khác.');
   }
   function auth(req){
+    if(options.authorize)return options.authorize(req);
     ready();const header=req.headers.authorization||'';
     if(header.startsWith('Bearer ')&&same(digest(header.slice(7)),digest(config.adminKey)))return;
     const session=sessions.get(digest(cookies(req)[SESSION]||''));
@@ -59,6 +60,7 @@ export function createConnectionRouter(options={}){
       prune();
       if(req.headers.host!==new URL(config.base).host)fail(403,'HOST_DENIED','Mở backend bằng đúng PUBLIC_BASE_URL được cấu hình.');
       if(url.pathname==='/api/connections/session'&&req.method==='POST'){
+        if(options.authorize)fail(409,'USE_APP_LOGIN','Đăng nhập bằng tài khoản Admin tại /login.html.');
         ready();sameOrigin(req);
         const ip=req.socket.remoteAddress||'local';let rate=attempts.get(ip);
         if(!rate){rate={count:0,expires:Date.now()+300000};attempts.set(ip,rate);}
@@ -70,7 +72,8 @@ export function createConnectionRouter(options={}){
         send(res,200,{authenticated:true});return true;
       }
       if(url.pathname==='/api/connections/session'&&req.method==='DELETE'){
-        auth(req);sameOrigin(req,true);sessions.delete(digest(cookies(req)[SESSION]||''));
+        if(options.authorize)fail(409,'USE_APP_LOGIN','Đăng xuất từ ứng dụng.');
+        await auth(req);sameOrigin(req,true);sessions.delete(digest(cookies(req)[SESSION]||''));
         res.setHeader('Set-Cookie',cookie(SESSION,'',config,0));send(res,200,{authenticated:false});return true;
       }
       const match=url.pathname.match(/^\/api\/connections\/(meta|tiktok)\/callback$/);
@@ -78,6 +81,7 @@ export function createConnectionRouter(options={}){
         const provider=match[1],state=url.searchParams.get('state'),entry=states.get(state);
         const name='dasella_oauth_'+provider;
         if(!entry||entry.provider!==provider||entry.expires<Date.now()||!same(entry.binding,digest(cookies(req)[name]||'')))fail(400,'INVALID_OAUTH_STATE','Phiên cấp quyền không hợp lệ hoặc đã hết hạn. Bắt đầu lại từ trang kết nối.');
+        if(options.authorize){const actor=await auth(req);if(actor.id!==entry.actorId)fail(403,'OAUTH_USER_MISMATCH','Tiếp tục bằng tài khoản đã bắt đầu cấp quyền.');}
         states.delete(state);res.setHeader('Set-Cookie',cookie(name,'',config,0,`/api/connections/${provider}/callback`));
         if(url.searchParams.has('error'))fail(400,'AUTHORIZATION_DECLINED','Người dùng hoặc nền tảng chưa cấp quyền.');
         const code=url.searchParams.get(provider==='meta'?'code':'auth_code');
@@ -86,7 +90,8 @@ export function createConnectionRouter(options={}){
         await vault.update(provider,credentials);checks.delete(provider);
         res.writeHead(303,{Location:'/connections.html?connected='+provider,'Cache-Control':'no-store','Referrer-Policy':'no-referrer'});res.end();return true;
       }
-      auth(req);sameOrigin(req,!['GET','HEAD'].includes(req.method));
+      const actor=await auth(req);sameOrigin(req,!['GET','HEAD'].includes(req.method));
+      if(options.csrf&&!['GET','HEAD'].includes(req.method))options.csrf(req);
       if(url.pathname==='/api/connections/status'&&req.method==='GET'){send(res,200,await status());return true;}
       const route=url.pathname.match(/^\/api\/connections\/(meta|tiktok)\/(authorize|test|disconnect|accounts|campaigns|adsets|ads|insights|pages)$/);
       if(!route)fail(404,'NOT_FOUND','Không có API kết nối này.');
@@ -95,7 +100,7 @@ export function createConnectionRouter(options={}){
         vault.key?.();
         const state=random(),binding=random(),authorizationURL=client.authorizeURL(provider,state);
         if(states.size>=128)states.delete(states.keys().next().value);
-        states.set(state,{provider,binding:digest(binding),expires:Date.now()+600000});
+        states.set(state,{provider,binding:digest(binding),actorId:actor?.id,expires:Date.now()+600000});
         res.setHeader('Set-Cookie',cookie('dasella_oauth_'+provider,binding,config,600,`/api/connections/${provider}/callback`));
         send(res,200,{authorizationURL,expiresIn:600});return true;
       }
@@ -114,7 +119,7 @@ export function createConnectionRouter(options={}){
       const result=await client.read(provider,action,token,url.searchParams);
       send(res,200,{provider,dataMode:'live',retrievedAt:new Date().toISOString(),...result});return true;
     }catch(error){
-      const known=error instanceof ConnectorError;
+      const known=error instanceof ConnectorError||error.name==='AuthError'||['LOGIN_REQUIRED','SESSION_REVOKED','FORBIDDEN','CSRF_INVALID','PASSWORD_CHANGE_REQUIRED','ORIGIN_DENIED','HOST_DENIED'].includes(error.code);
       send(res,known?error.status:500,{error:{code:known?error.code:'CONNECTOR_FAILED',message:known?error.message:'Không xử lý được yêu cầu kết nối. Kiểm tra cấu hình máy chủ.',...(known?error.details:{})}});
       return true;
     }

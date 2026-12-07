@@ -8,6 +8,7 @@ import {get as getHTTP} from 'node:http';
 import {createServer} from '../server.mjs';
 import {configFromEnv,TokenVault} from '../connectors/security.mjs';
 import {ProviderClient} from '../connectors/providers.mjs';
+import {memoryAuth,bootstrap,headersFor} from '../test-support/auth.mjs';
 
 const adminKey='test-only-admin-key-with-at-least-32-characters';
 const config=()=>configFromEnv({PUBLIC_BASE_URL:'http://127.0.0.1:3080',CONNECTOR_ADMIN_KEY:adminKey,
@@ -25,9 +26,10 @@ async function fixture(options={}){
     authorizeURL:(provider,state)=>'https://'+(provider==='meta'?'www.facebook.com':'business-api.tiktok.com')+'/authorize?state='+state,
     exchange:async()=>({accessToken:'test-secret-token',expiresAt:null,connectedAt:new Date().toISOString()}),
     read:async()=>({rows:[]})};
-  const server=createServer({connections:{config:cfg,vault,client}});
+  const server=createServer({auth:memoryAuth(()=>cfg.base),connections:{config:cfg,vault,client}});
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));cfg.base='http://127.0.0.1:'+server.address().port;
-  return {cfg,vault,client,base:cfg.base,request:(route,options={})=>fetch(cfg.base+'/api/connections/'+route,options),
+  const admin=await bootstrap(cfg.base);
+  return {cfg,vault,client,admin,base:cfg.base,request:(route,options={})=>fetch(cfg.base+'/api/connections/'+route,{...options,headers:{...headersFor(admin,cfg.base),...options.headers}}),
     close:()=>new Promise(resolve=>server.close(resolve))};
 }
 const bearer={Authorization:'Bearer '+adminKey};
@@ -45,19 +47,18 @@ test('encrypted token vault survives reload, serializes writes and rejects tampe
     assert.equal(await fs.readFile(filename,'utf8'),JSON.stringify(modified));
   }finally{await fs.unlink(filename).catch(()=>{});await fs.rmdir(dir);}
 });
-test('admin session is HttpOnly, requires auth, rejects wrong origin and hostname',async()=>{
+test('connectors require the Admin app session and cannot use the old key login',async()=>{
   const f=await fixture();try{
-    assert.equal((await f.request('status')).status,401);
+    assert.equal((await fetch(f.base+'/api/connections/status',{headers:bearer})).status,401);
     const hostile=await new Promise((resolve,reject)=>getHTTP(f.base+'/api/connections/status',{headers:{...bearer,Host:'evil.invalid'}},response=>{response.resume();resolve(response.statusCode);}).on('error',reject));
     assert.equal(hostile,403);
     const response=await f.request('session',{method:'POST',headers:{'Content-Type':'application/json',Origin:f.base},body:JSON.stringify({adminKey})});
-    assert.equal(response.status,200);const set=response.headers.get('set-cookie');assert.ok(set.includes('HttpOnly'));assert.ok(set.includes('SameSite=Lax'));
-    const session=set.split(';')[0];
-    assert.equal((await f.request('status',{headers:{Cookie:session}})).status,200);
-    assert.equal((await f.request('meta/authorize',{method:'POST',headers:{Cookie:session,Origin:'https://evil.invalid'}})).status,403);
-    assert.equal((await f.request('meta/authorize',{method:'POST',headers:{Cookie:session}})).status,403);
-    const logout=await f.request('session',{method:'DELETE',headers:{Cookie:session,Origin:f.base}});assert.equal(logout.status,200);
-    assert.equal((await f.request('status',{headers:{Cookie:session}})).status,401);
+    assert.equal(response.status,409);
+    assert.equal((await f.request('status')).status,200);
+    assert.equal((await f.request('meta/authorize',{method:'POST',headers:{Origin:'https://evil.invalid'}})).status,403);
+    assert.equal((await f.request('meta/authorize',{method:'POST',headers:{'X-CSRF-Token':''}})).status,403);
+    const logout=await fetch(f.base+'/api/auth/logout',{method:'POST',headers:headersFor(f.admin,f.base),body:'{}'});assert.equal(logout.status,200);
+    assert.equal((await f.request('status')).status,401);
   }finally{await f.close();}
 });
 test('OAuth binds state to browser, consumes it once, stores token without returning it',async()=>{
@@ -66,9 +67,9 @@ test('OAuth binds state to browser, consumes it once, stores token without retur
     const body=await start.json(),state=new URL(body.authorizationURL).searchParams.get('state'),cookie=start.headers.get('set-cookie').split(';')[0];
     const callback='meta/callback?state='+state+'&code=authorization-code';
     assert.equal((await f.request(callback,{redirect:'manual'})).status,400);
-    const response=await f.request(callback,{headers:{Cookie:cookie},redirect:'manual'});assert.equal(response.status,303);
+    const response=await f.request(callback,{headers:{Cookie:f.admin.cookie+'; '+cookie},redirect:'manual'});assert.equal(response.status,303);
     assert.ok(!response.headers.get('location').includes('token'));assert.equal((await f.vault.get('meta')).accessToken,'test-secret-token');
-    assert.equal((await f.request(callback,{headers:{Cookie:cookie},redirect:'manual'})).status,400);
+    assert.equal((await f.request(callback,{headers:{Cookie:f.admin.cookie+'; '+cookie},redirect:'manual'})).status,400);
     const status=await(await f.request('status',{headers:bearer})).json();assert.equal(status.providers.meta.connected,true);
     assert.ok(!JSON.stringify(status).includes('test-secret-token'));assert.equal(status.providers.meta.verifiedAt,null);
     const verified=await(await f.request('meta/test',{method:'POST',headers:bearer})).json();assert.equal(verified.ok,true);
@@ -139,5 +140,5 @@ test('bad live report dates and IDs are rejected, and unconfigured backend fails
   await assert.rejects(()=>client.read('meta','campaigns','TOKEN',new URLSearchParams({account_id:'../me'})),{code:'INVALID_ID'});
   await assert.rejects(()=>client.insights('meta','TOKEN',new URLSearchParams({start:'2026-11-31',end:'2026-12-01'}),{id:'123'}),{code:'INVALID_DATE'});
   const cfg=config();cfg.adminKey='';const f=await fixture({config:cfg});
-  try{assert.equal((await f.request('status',{headers:bearer})).status,503);}finally{await f.close();}
+  try{assert.equal((await fetch(f.base+'/api/connections/status',{headers:bearer})).status,401);}finally{await f.close();}
 });

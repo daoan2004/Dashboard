@@ -9,7 +9,7 @@
 | Meta Marketing API | Facebook Login/OAuth, tùy chọn Facebook Login for Business config, token user dài hạn khi dùng luồng user thông thường, token system user từ môi trường, tài khoản quảng cáo, campaign, adset, ad, báo cáo ngày |
 | Facebook Pages | Danh sách Page được cấp quyền; cần thêm các quyền Page tương ứng |
 | TikTok API for Business | OAuth advertiser, tài khoản được cấp quyền, campaign, adgroup, ad, báo cáo BASIC theo ngày |
-| Bảo vệ kết nối | Khóa quản trị riêng, session HttpOnly, kiểm tra Origin/Host, OAuth state một lần gắn với trình duyệt, vault AES-256-GCM |
+| Bảo vệ kết nối | Tài khoản Admin, session HttpOnly, CSRF, kiểm tra Origin/Host, OAuth state một lần gắn với trình duyệt, vault AES-256-GCM |
 | Kiểm tra dữ liệu | API Explorer đọc từng trang dữ liệu thật, kiểm tra kết nối, thời gian kiểm tra và lỗi được phân loại |
 
 **Chưa thực hiện:** đồng bộ định kỳ vào database; tự thay số mẫu của dashboard bằng số thật; gán sản phẩm/luồng/nhân sự cho tài sản thật; đọc khách từ inbox/CRM, đối soát đối tác; webhook lead; ghi/chỉnh ngân sách quảng cáo. TikTok organic/Display API và Facebook Page Insights/bài đăng cần các API/quyền riêng, chưa nằm trong connector Ads này.
@@ -23,7 +23,7 @@ GitHub Pages chỉ phục vụ giao diện tĩnh. OAuth callback, secrets và to
 3. Chạy `node scripts/generate-connector-keys.mjs`. Lệnh chỉ tạo hai khóa mới, không đọc khóa hiện tại.
 4. Lưu kết quả vào `CONNECTOR_ADMIN_KEY` và `TOKEN_ENCRYPTION_KEY` trong `.env`. Giữ nguyên khóa mã hóa khi muốn đọc lại vault cũ; mất khóa thì phải cấp quyền lại.
 5. Cấu hình URL backend, App ID và Secret ở các bước bên dưới.
-6. Chạy `npm start`, mở `http://127.0.0.1:3080/connections.html`, đăng nhập bằng khóa quản trị.
+6. Chạy `npm start`, tạo Admin đầu tiên tại `http://127.0.0.1:3080/login.html` bằng khóa thiết lập trong `.env`, rồi mở `/connections.html` bằng tài khoản Admin.
 
 Ví dụ cấu hình, không chứa khóa thật:
 
@@ -52,7 +52,7 @@ Ví dụ URL công khai: `PUBLIC_BASE_URL=https://api.example.com`. Địa chỉ
 
 Mount private persistent volume cho `.local-data` và cấu hình secrets trong hosting. Không đặt vault trong `public/`/`dist/`. Đây là lưu trữ cho một workspace và một tiến trình Node; khi dùng nhiều instance cần chuyển kho token/session/state sang dịch vụ lưu trữ dùng chung.
 
-Trang quản trị và API cùng origin; chưa mở CORS cho GitHub Pages. Muốn dùng giao diện dữ liệu thật, chạy giao diện trên cùng backend hoặc bổ sung cơ chế đăng nhập triển khai riêng. Bộ chọn vai trò trong POC không cấp quyền gọi API thật.
+Trang quản trị và API cùng origin; chưa mở CORS cho GitHub Pages. Muốn dùng giao diện dữ liệu thật, chạy giao diện trên cùng Node backend và đăng nhập tài khoản Admin. Bộ chọn vai trò trên bản Pages chỉ dùng xem trước dữ liệu mẫu, không cấp quyền gọi API thật.
 
 ## 2. Facebook / Meta
 
@@ -95,12 +95,10 @@ Nguồn: [TikTok authorization](https://ads.tiktok.com/gateway/docs/index?doc_id
 
 ## 4. API của backend
 
-Tất cả endpoint dưới `/api/connections` cần session quản trị hoặc `Authorization: Bearer <CONNECTOR_ADMIN_KEY>`, trừ callback OAuth. POST/DELETE từ browser phải cùng Origin. Session hết hạn sau 8 giờ, OAuth state sau 10 phút. Khởi động lại máy chủ sẽ xóa session/state và thời điểm kiểm tra, không xóa token đã mã hóa.
+Tất cả endpoint dưới `/api/connections` cần session của tài khoản Admin. Callback OAuth còn kiểm tra state, cookie và Admin khởi tạo. POST/DELETE cần cùng Origin và `X-CSRF-Token` lấy từ `/api/auth/me`. Khóa `CONNECTOR_ADMIN_KEY` không còn là Bearer token để bỏ qua đăng nhập. Xem [AUTH.md](./AUTH.md). OAuth state hết hạn sau 10 phút; restart backend xóa session/state nhưng không xóa token đã mã hóa.
 
 | Method | Endpoint | Công dụng |
 |---|---|---|
-| POST | `/api/connections/session` | JSON `{ "adminKey": "..." }`, tạo cookie HttpOnly |
-| DELETE | `/api/connections/session` | Đăng xuất |
 | GET | `/api/connections/status` | Cấu hình, tình trạng token, callback; không trả token/secret |
 | POST | `/api/connections/{provider}/authorize` | Lấy URL cấp quyền và đặt cookie ràng buộc trình duyệt |
 | GET | `/api/connections/{provider}/callback` | Callback xử lý state + code, lưu token và redirect |
@@ -117,15 +115,7 @@ Tất cả endpoint dưới `/api/connections` cần session quản trị hoặc
 
 Phân trang: Meta trả `nextCursor`, gửi lại bằng `cursor`; TikTok trả `nextPage`, gửi lại bằng `page`. Backend chỉ đọc tối đa 100 dòng/trang, không tự tải tất cả tài khoản hoặc tất cả báo cáo. Trang API Explorer có nút **Trang tiếp**. Con số tài khoản ở nút kiểm tra là số trong trang đầu, không khẳng định tổng toàn bộ.
 
-Ví dụ dùng PowerShell khi đã cấu hình token/cấp quyền trên backend:
-
-```powershell
-$connectorHeaders = @{ Authorization = "Bearer $env:CONNECTOR_ADMIN_KEY" }
-Invoke-RestMethod -Uri 'http://127.0.0.1:3080/api/connections/meta/accounts' -Headers $connectorHeaders
-Invoke-RestMethod -Uri 'http://127.0.0.1:3080/api/connections/tiktok/campaigns?account_id=YOUR_ADVERTISER_ID' -Headers $connectorHeaders
-```
-
-`npm start` chỉ nạp `.env` cho tiến trình Node, không tự nạp vào shell PowerShell. Ví dụ trên dùng biến đã đặt trong shell; có thể dùng trang quản trị bằng cookie để không phải đặt biến shell.
+Dùng API Explorer sau khi đăng nhập Admin để đọc thử dữ liệu. Khi gọi bằng script, thực hiện `/api/auth/login`, giữ cookie session và dùng CSRF token cho thao tác ghi; không dùng ví dụ Bearer key cũ.
 
 ## 5. Quy ước dữ liệu thật
 

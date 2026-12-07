@@ -1,6 +1,8 @@
 import { requestData as api } from './data-client.js';
 import { enhanceSelect } from './select-menu.js';
 import { PlatformWorkspace } from './platform-workspace.js';
+import {UserManagement} from './user-management.js';
+import {demoMode,getSession,logout,approveExport} from './auth-client.js';
 
 const $ = id => document.getElementById(id);
 const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
@@ -10,24 +12,43 @@ const compact = n => Math.abs(n) >= 1e9 ? (n / 1e9).toLocaleString('vi-VN', { ma
   Math.abs(n) >= 1e6 ? (n / 1e6).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' tr' : cash(n);
 const ratio = n => n == null ? '—' : n.toFixed(2) + 'x';
 const dateLabel = s => s.split('-').reverse().join('/');
-let report, meta, view = 'overview', reportRequest = 0;
+let report, meta, view = 'overview', reportRequest = 0,permissions;
 const platformWorkspace=new PlatformWorkspace($('view-platform'));
+const userManagement=new UserManagement($('view-users'));
 const currentPlatform=()=>view==='facebook'?'Meta':view==='tiktok'?'TikTok':'all';
-const filters = () => ({...Object.fromEntries(['start', 'end', 'product', 'stream', 'role'].map(k => [k, $(k).value])),platform:currentPlatform()});
+const filters = () => ({...Object.fromEntries(['start', 'end', 'product', 'stream', 'role'].map(k => [k, $(k).value])),platform:currentPlatform(),view});
+function applyPermissions(){
+  permissions=meta.permissions||meta.rolePolicy?.[$('role').value]||permissions;
+  document.querySelectorAll('[data-view]').forEach(button=>button.hidden=!permissions.views.includes(button.dataset.view)||(demoMode()&&button.dataset.view==='users'));
+  $('connections-link').hidden=!permissions.manageConnections;
+  $('export').hidden=!permissions.canExport||['users','access'].includes(view);
+  $('account-rows').closest('article').hidden=['summary','none'].includes(permissions.financeMode);
+  $('finance-kpis').hidden=['balances','none'].includes(permissions.financeMode);
+  $('revenue-rows').closest('article').hidden=['balances','none'].includes(permissions.financeMode);
+  if(!permissions.views.includes(view))setView(permissions.views[0]);
+}
 function showError(message) { $('error').textContent = message; $('error').hidden = !message; }
 function setView(next) {
+  if(permissions&&!permissions.views.includes(next))next=permissions.views[0];
   view = next;
   const titles = { overview: ['Bức tranh vận hành.', 'Nắm hiệu suất. Nhìn ra tín hiệu. Chọn bước tiếp theo.'],
     actions: ['Tín hiệu thành hành động.', 'Ưu tiên rõ ràng, kèm số liệu và người phụ trách.'],
     funnels: ['Mỗi phễu, một góc nhìn.', 'Đánh giá chi phí, chất lượng chuyển đổi và vòng đời thử nghiệm.'],
     finance: ['Tài chính vận hành.', 'Theo dõi doanh thu, số dư và tốc độ tiêu.'],
     facebook:['Facebook, nhìn sâu hiệu suất.','Theo dõi chiến dịch, kênh và nội dung trong một không gian.'],
-    tiktok:['TikTok, theo sát từng chuyển đổi.','Từ chiến dịch và video đến kết quả kinh doanh.'] };
-  for (const key of ['overview','actions','funnels','finance']) $('view-' + key).hidden = key !== next;
+    tiktok:['TikTok, theo sát từng chuyển đổi.','Từ chiến dịch và video đến kết quả kinh doanh.'],
+    users:['Người dùng & phân quyền.','Tạo tài khoản, giao phạm vi và quản lý truy cập workspace.'],
+    access:['Không gian làm việc của bạn.','Tính năng được hiển thị theo vai trò đã được cấp.'] };
+  for (const key of ['overview','actions','funnels','finance','users','access']) $('view-' + key).hidden = key !== next;
   $('view-platform').hidden=!['facebook','tiktok'].includes(next);
   document.querySelectorAll('nav [data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === next));
   $('page-title').textContent = titles[next][0]; $('page-desc').textContent = titles[next][1];
   if(location.hash!=='#'+next)history.replaceState(null,'','#'+next);
+  $('filters').hidden=['users','access'].includes(next);
+  document.querySelector('.context-line').hidden=['users','access'].includes(next);
+  $('export').hidden=!permissions?.canExport||['users','access'].includes(next);
+  if(next==='users'){userManagement.load();return;}
+  if(next==='access')return;
   if(report&&report.scope.platform!==currentPlatform()) {
     $('view-platform').innerHTML='<div class="empty">Đang tải dữ liệu nền tảng…</div>';
     loadReport();
@@ -73,7 +94,7 @@ function render() {
   $('signal-count').textContent = r.insights.length;
   const best = [...r.products].filter(p => p.real > 0).sort((a,b) => b.roas-a.roas)[0];
   $('briefing-copy').textContent = best ? `${best.name} dẫn đầu ROAS tạm tính (${ratio(best.roas)}). ${r.insights.filter(i=>i.severity==='high').length} tín hiệu cần xem xét; đối chiếu chất lượng khách trước khi thay đổi ngân sách.` : 'Chưa có chi tiêu trong phạm vi này. Hãy thử mở rộng khoảng thời gian hoặc chọn sản phẩm khác.';
-  const cards = [ ['Thực chi',compact(r.total.real),'real',false,'↗'], ['Khách chốt',number(r.total.clo),'clo',false,'◎'], ['Chi phí / khách chốt',compact(r.total.cac),'cac',true,'◈'], ['ROAS tạm tính',ratio(r.total.roas),'roas',false,'⌁'] ];
+  const cards = [ ['Thực chi',compact(r.total.real),'real',false,'↗'], ['Khách chốt',number(r.total.clo),'clo',false,'◎'], ['Chi phí / khách chốt',compact(r.total.cac),'cac',true,'◈'], r.scope.role==='bod'?['ROAS đã đối soát',ratio(r.total.roasRec),'roasRec',false,'⌁']:['ROAS tạm tính',ratio(r.total.roas),'roas',false,'⌁'] ];
   $('kpis').innerHTML = cards.map(([label,value,key,lower,symbol]) => `<article class="kpi"><div class="kpi-top">${label}<span class="kpi-symbol">${symbol}</span></div><div class="kpi-value">${value}</div><div class="kpi-bottom">${delta(key,lower)}</div></article>`).join('');
   drawChart();
   const ranked = [...r.products].sort((a,b)=>(b.roas||0)-(a.roas||0));
@@ -103,6 +124,7 @@ function lockStream() {
   if (role.stream) $('stream').value=role.stream;
 }
 async function loadReport() {
+  if(['users','access'].includes(view))return;
   const version=++reportRequest;
   showError('');
   const submit=$('filters').querySelector('button[type="submit"]'); submit.disabled=true;
@@ -110,14 +132,17 @@ async function loadReport() {
   try {
     const next=await api('/api/report?'+new URLSearchParams(filters()));
     if(version!==reportRequest)return;
-    report=next; render();
+    report=next;applyPermissions();render();
   } catch(error) { if(version===reportRequest)showError(error.message); }
   finally { if(version===reportRequest){submit.disabled=false;$('export').disabled=false;} }
 }
 $('filters').onsubmit=e=>{e.preventDefault();loadReport();};
-$('role').onchange=()=>{lockStream();loadReport();};
-$('export').onclick=()=>{
+$('role').onchange=()=>{if(!demoMode())return;applyPermissions();lockStream();loadReport();};
+$('signout').onclick=async()=>{try{await logout();}catch(error){showError(error.message);}};
+$('export').onclick=async()=>{
   if(!report)return;
+  if(!permissions.canExport)return;
+  try{await approveExport(view,'txt');}catch(error){showError(error.message);return;}
   const s=report.scope,t=report.total;
   const text=`DASELLA · BÁO CÁO VẬN HÀNH\nDữ liệu mô phỏng từ demo gốc · GMT+7 · VND\n${s.start} → ${s.end} · ${s.roleLabel} · Sản phẩm ${s.product} · Luồng ${s.stream}\n\nThực chi: ${cash(t.real)}\nKhách chốt: ${number(t.clo)}\nCAC: ${cash(t.cac)}\nDT tạm tính: ${cash(t.rev)}\nROAS tạm tính: ${ratio(t.roas)}\nDT đã đối soát: ${cash(t.revRec)}\nROAS đã đối soát: ${ratio(t.roasRec)}\nĐối soát đến: ${s.reconciledThrough}\n\nĐỀ XUẤT CHƯA THỰC THI\n${report.insights.map((i,n)=>`${n+1}. ${i.title}\n${i.detail}\n${i.action}\n${evidenceText(i)}`).join('\n\n')}\n\n${report.notes.join('\n')}`;
   const content=text.replace('GMT+7 · VND','GMT+7 · VND\nNền tảng: '+(s.platform==='all'?'Tất cả':s.platform==='Meta'?'Facebook / Meta':'TikTok'));
@@ -128,15 +153,22 @@ try {
   meta=await api('/api/meta');
   for(const [id,r] of Object.entries(meta.roles))$('role').add(new Option(r.label,id));
   for(const p of meta.products)$('product').add(new Option(p.name,p.id));
+  $('role').disabled=!demoMode();
+  if(!demoMode()){
+    await getSession();$('session-name').textContent=meta.auth.user.name;$('signout').hidden=false;$('password-link').hidden=false;
+    $('role').setAttribute('aria-label','Vai trò tài khoản');
+    const demoLink=document.querySelector('.sidebar-bottom>a');if(demoLink)demoLink.hidden=!meta.permissions.manageUsers;
+  }else{$('session-name').textContent='Demo công khai · chọn vai trò để xem thử';}
+  applyPermissions();
   for(const id of ['start','end']){$(id).min=meta.minDate;$(id).max=meta.maxDate;}
   $('start').value=meta.defaultStart;$('end').value=meta.defaultEnd;
   const initialView=location.hash.slice(1);
-  if(['overview','facebook','tiktok','actions','funnels','finance'].includes(initialView))setView(initialView);
+  if(['overview','facebook','tiktok','actions','funnels','finance','users','access'].includes(initialView))setView(initialView);
   lockStream();
   document.querySelectorAll('select').forEach(enhanceSelect);
   await loadReport();
 } catch(error) { showError('Không tải được POC: '+error.message+'. Hãy tải lại trang hoặc kiểm tra kết nối.'); }
 window.addEventListener('hashchange',()=>{
   const next=location.hash.slice(1);
-  if(['overview','facebook','tiktok','actions','funnels','finance'].includes(next)&&next!==view)setView(next);
+  if(['overview','facebook','tiktok','actions','funnels','finance','users','access'].includes(next)&&next!==view)setView(next);
 });

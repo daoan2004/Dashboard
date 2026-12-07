@@ -11,7 +11,7 @@ with sync_playwright() as p:
     page = browser.new_page(viewport={"width": 1440, "height": 1100}, device_scale_factor=1)
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto(os.environ.get('POC_BASE_URL', 'http://127.0.0.1:3080'), wait_until="networkidle")
+    page.goto(os.environ.get('POC_BASE_URL', 'http://127.0.0.1:3081/dist/'), wait_until="networkidle")
     page.locator("#kpis .kpi").first.wait_for()
     assert page.locator("#kpis .kpi").count() == 4
     page.screenshot(path=str(screenshots / "poc-desktop.png"), full_page=True)
@@ -57,6 +57,9 @@ with sync_playwright() as p:
     assert menu['x'] >= 0 and menu['x'] + menu['width'] <= 390
     page.locator("#product-trigger").press("Escape")
     assert page.locator("#product-menu").is_hidden()
+    page.locator('#role-trigger').click()
+    page.locator('#role-menu [role=option]').first.click()
+    page.wait_for_function("!document.querySelector('#export').hidden && !document.querySelector('#export').disabled")
     with page.expect_download() as download:
         page.locator("#export").click()
     assert download.value.suggested_filename.endswith(".txt")

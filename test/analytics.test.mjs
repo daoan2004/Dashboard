@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildReport, normalize } from '../analytics.mjs';
 import { createServer } from '../server.mjs';
+import {memoryAuth,bootstrap,headersFor} from '../test-support/auth.mjs';
 
 test('product and stream filters reconcile exactly to company totals', () => {
   const report=buildReport();
@@ -43,15 +44,18 @@ test('reconciled metrics exclude unreported months and signals include evidence'
   assert.ok(november.insights.every(i=>i.evidence&&i.action));
 });
 test('HTTP serves dashboard, filters reports, and has no chat endpoint',async()=>{
-  const server=createServer();await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
-  const base='http://127.0.0.1:'+server.address().port;
+  let base;const server=createServer({auth:memoryAuth(()=>base)});await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  base='http://127.0.0.1:'+server.address().port;
   try {
-    const html=await (await fetch(base)).text();
+    assert.equal((await fetch(base,{redirect:'manual'})).status,303);
+    assert.equal((await fetch(base+'/api/report')).status,401);
+    const admin=await bootstrap(base),headers=headersFor(admin,base);
+    const html=await (await fetch(base,{headers})).text();
     assert.ok(html.includes('view-finance'));assert.ok(!html.includes('view-assistant'));
-    const meta=await (await fetch(base+'/api/meta')).json();assert.ok(!('aiMode' in meta));
-    assert.equal((await fetch(base+'/api/report?role=unknown')).status,400);
-    const report=await (await fetch(base+'/api/report?product=A')).json();assert.equal(report.products.length,1);
+    const meta=await (await fetch(base+'/api/meta',{headers})).json();assert.ok(!('aiMode' in meta));
+    const forcedRole=await(await fetch(base+'/api/report?role=unknown',{headers})).json();assert.equal(forcedRole.scope.role,'admin');
+    const report=await (await fetch(base+'/api/report?product=A',{headers})).json();assert.equal(report.products.length,1);
     assert.equal((await fetch(base+'/api/chat',{method:'POST',body:'{}'})).status,404);
-    assert.equal((await fetch(base+'/demo')).status,200);
+    assert.equal((await fetch(base+'/demo',{headers})).status,200);
   } finally {await new Promise(resolve=>server.close(resolve));}
 });

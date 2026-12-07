@@ -19,4 +19,8 @@ test('Pages build runs without Node APIs and matches server analytics', async ()
   assert.ok(!files.some(f=>f.includes('vault')||f.includes('.enc')||f==='providers.mjs'));
   const connectionHTML=await fs.readFile(new URL('../dist/connections.html',import.meta.url),'utf8');
   assert.ok(connectionHTML.includes('data-mode="static"'));
+  const loginHTML=await fs.readFile(new URL('../dist/login.html',import.meta.url),'utf8');
+  assert.ok(loginHTML.includes('data-mode="static"'));
+  assert.ok(files.includes('role-policy.js'));
+  assert.ok(!files.some(f=>f==='users.json'||f==='service.mjs'||f==='store.mjs'||f==='.local-data'));
 });

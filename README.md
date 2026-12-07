@@ -10,7 +10,7 @@ Cần Node.js 22 trở lên, không cần cài thư viện:
 npm start
 ```
 
-Mở http://127.0.0.1:3080 hoặc nhấp đúp `start-poc.cmd` để chạy máy chủ. Dừng bằng Ctrl+C. `.env` là tùy chọn, chỉ cần `PORT` nếu muốn đổi cổng.
+Mở http://127.0.0.1:3080 hoặc nhấp đúp `start-poc.cmd` để chạy máy chủ. Backend yêu cầu đăng nhập; lần đầu tạo Admin tại `/login.html` bằng khóa thiết lập trong `.env`. Dừng bằng Ctrl+C. Xem [AUTH.md](./AUTH.md) để quản lý tài khoản và quyền.
 
 ## Chuẩn bị kết nối API thật
 
@@ -39,7 +39,7 @@ Bản Pages chỉ chứa dữ liệu giả lập; lựa chọn vai trò mô ph�
 - Phễu: kiểu, trạng thái, kết quả, CPR/mục tiêu, khách chốt và ROAS.
 - Cảnh báo: CPR vượt mục tiêu ở phễu Proven, vượt thời gian/ngân sách test, đủ ngưỡng đề xuất Proven, tài khoản còn dưới ba ngày chạy. Mỗi tín hiệu có bằng chứng và người phụ trách.
 - Tài chính: số dư/hạn mức, tốc độ tiêu, ngày còn chạy, doanh thu và ROAS tạm tính/đã đối soát, lãi sau MKT tạm tính.
-- Bộ lọc ngày, sản phẩm, luồng và vai trò trải nghiệm; xuất báo cáo văn bản.
+- Bộ lọc ngày, sản phẩm, luồng; backend lấy vai trò từ tài khoản đăng nhập. Chế độ chọn vai trò trải nghiệm chỉ còn trên bản Pages tĩnh. Xuất báo cáo theo quyền.
 - Link **Mở dashboard gốc** dẫn đến bản demo đủ 8 nhóm, 27 màn hình, 74 tab để tham khảo toàn bộ bố cục đặc tả. Các bộ lọc của bản gốc độc lập với giao diện mới.
 
 ### Facebook và TikTok
@@ -58,12 +58,12 @@ Tất cả vẫn là dữ liệu mẫu, không có kết nối API thật. Meta 
 
 - Giao diện mới tập trung vào các phần kể trên, chưa triển khai đầy đủ mọi chức năng trong đặc tả.
 - Dữ liệu mẫu 01/08–01/12/2026; đối soát đến 31/10/2026; GMT+7, VND. Không đồng bộ API thật, không phải số liệu hiện tại.
-- Vai trò là lựa chọn trải nghiệm, chưa phải đăng nhập/phân quyền bảo mật. BOD nhận báo cáo tổng hợp, Media Buyer/Social giới hạn luồng và người phụ trách trong giao diện mới. Bản demo gốc vẫn có dữ liệu giả lập đầy đủ.
+- Backend đã có đăng nhập và phân quyền API theo vai trò/phạm vi. Pages vẫn là demo công khai. Bản HTML gốc chỉ Admin được mở trên backend, nhưng vẫn công khai trong bản Pages chứa dữ liệu mẫu.
 - Số liệu tổng và danh sách khách trong demo gốc chưa có chung nguồn CRM/chống trùng thật. Số đếm có phần lẻ được làm tròn khi hiển thị.
 - Kỳ so sánh là kỳ liền kề cùng số ngày; thiếu trọn kỳ thì không so sánh.
 - Đánh giá phễu dùng N ngày đến cuối kỳ. CPR vượt ngưỡng là tín hiệu kiểm tra, chưa kết luận suy giảm liên tục N ngày. Chi test chỉ gồm thực chi quảng cáo, chưa cộng chi phí build.
 - Số dư thuộc toàn tài khoản gắn với sản phẩm được chọn, chưa phân bổ riêng giữa các sản phẩm dùng chung.
-- Chưa có import/đối soát báo cáo thật, quy trình duyệt, lịch sử chỉnh sửa, lưu trạng thái hoặc triển khai internet. Khuyến nghị chưa được thực thi. Máy chủ chỉ lắng nghe trên `127.0.0.1`.
+- Chưa có import/đối soát báo cáo thật, quy trình duyệt, lưu trạng thái nghiệp vụ hoặc triển khai backend lên internet. Nhật ký tài khoản/xuất đã có. Khuyến nghị chưa được thực thi. Mặc định máy chủ chỉ lắng nghe trên `127.0.0.1`.
 
 ## Kiểm tra
 
