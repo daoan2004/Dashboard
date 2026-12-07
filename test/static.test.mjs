@@ -16,4 +16,7 @@ test('Pages build runs without Node APIs and matches server analytics', async ()
   }
   const files=await fs.readdir(new URL('../dist/',import.meta.url));
   assert.ok(!files.some(f=>f.includes('.env')||f==='server.mjs'));
+  assert.ok(!files.some(f=>f.includes('vault')||f.includes('.enc')||f==='providers.mjs'));
+  const connectionHTML=await fs.readFile(new URL('../dist/connections.html',import.meta.url),'utf8');
+  assert.ok(connectionHTML.includes('data-mode="static"'));
 });

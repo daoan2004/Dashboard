@@ -4,13 +4,15 @@ import { data } from '../demo-data.mjs';
 const root = new URL('../', import.meta.url);
 const out = new URL('dist/', root);
 await fs.mkdir(out, { recursive: true });
-for (const name of ['app.js', 'style.css', 'data-client.js', 'select-menu.js','platform-workspace.js','platform.css']) {
+for (const name of ['app.js', 'style.css', 'data-client.js', 'select-menu.js','platform-workspace.js','platform.css','connections.js','connections.css']) {
   await fs.copyFile(new URL('public/' + name, root), new URL(name, out));
 }
 const html = (await fs.readFile(new URL('public/index.html', root), 'utf8'))
   .replace('<html lang="vi">', '<html lang="vi" data-mode="static">')
   .replace('href="./demo"', 'href="./demo.html"');
 await fs.writeFile(new URL('index.html', out), html);
+const connections=(await fs.readFile(new URL('public/connections.html',root),'utf8')).replace('<html lang="vi">','<html lang="vi" data-mode="static">');
+await fs.writeFile(new URL('connections.html',out),connections);
 await fs.copyFile(new URL('Dasella-Dashboard-MKT-demo (2).html', root), new URL('demo.html', out));
 const analytics = (await fs.readFile(new URL('analytics.mjs', root), 'utf8'))
   .replace("from './demo-data.mjs'", "from './demo-data.js'");

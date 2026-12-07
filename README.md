@@ -12,6 +12,12 @@ npm start
 
 Mở http://127.0.0.1:3080 hoặc nhấp đúp `start-poc.cmd` để chạy máy chủ. Dừng bằng Ctrl+C. `.env` là tùy chọn, chỉ cần `PORT` nếu muốn đổi cổng.
 
+## Chuẩn bị kết nối API thật
+
+Đã có backend Facebook/Meta Ads và TikTok Ads với OAuth, token mã hóa, API đọc tài khoản/campaign/nhóm/ad/báo cáo ngày và trang quản trị tại `/connections.html`. Mở **Kết nối API** trên giao diện để xem cách thiết lập. Hướng dẫn và danh sách endpoint trong [API-CONNECTIONS.md](./API-CONNECTIONS.md).
+
+Backend kết nối cần khóa và ứng dụng thật trong `.env`; chưa được xác minh với tài khoản thực nếu chưa cấu hình. GitHub Pages vẫn chạy POC dữ liệu mẫu. Không tự trộn dữ liệu quảng cáo thật với CRM/doanh thu mẫu.
+
 ## Đưa lên GitHub Pages cho khách xem
 
 Đã có workflow `.github/workflows/pages.yml`. Bản Pages chạy hoàn toàn tĩnh, dùng cùng dữ liệu giả lập và công thức với bản Node; không cần duy trì máy chủ.
