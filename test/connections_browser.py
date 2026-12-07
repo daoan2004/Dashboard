@@ -37,6 +37,18 @@ try:
         page.goto(base+'/connections.html',wait_until='networkidle')
         page.locator('#connection-workspace').wait_for()
         assert page.locator('#provider-cards .provider-card').count()==2
+        assert page.locator('#explorer-form .select-trigger').count()==3
+        assert page.locator('#live-level-trigger').is_disabled()
+        page.locator('#live-resource-trigger').click()
+        assert page.locator('#live-resource-menu [aria-selected=true]').count()==1
+        page.screenshot(path=str(root/'screenshots'/'connections-dropdown.png'),full_page=True,animations='disabled')
+        page.locator('#live-resource-menu [role=option]').nth(4).click()
+        assert page.locator('#live-level-trigger').is_enabled()
+        page.locator('#live-resource-trigger').click()
+        page.locator('#live-resource-trigger').press('Home')
+        page.locator('#live-resource-trigger').press('Enter')
+        assert page.locator('#live-resource').input_value()=='accounts'
+        assert page.locator('#live-level-trigger').is_disabled()
         assert any(c['httpOnly'] for c in page.context.cookies() if c['name']=='dasella_session')
         page.locator('[data-test=meta]').click()
         page.wait_for_function("document.querySelector('#connection-message').classList.contains('success')")
@@ -47,6 +59,7 @@ try:
         page.locator('#account-suggestions button').click()
         assert page.locator('#live-account').input_value()=='123'
         assert page.locator('#live-resource').input_value()=='campaigns'
+        assert page.locator('#live-resource-trigger').inner_text().strip()=='Chiến dịch'
         page.locator('#live-read').click()
         page.wait_for_function("document.querySelector('#live-result').textContent.includes('Read-only campaign')")
         assert 'MOCK-META-TOKEN' not in page.locator('body').inner_text()

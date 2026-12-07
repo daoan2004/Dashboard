@@ -1,7 +1,9 @@
 import {authRequest,logout} from './auth-client.js';
+import {enhanceSelect} from './select-menu.js';
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let status,next=null,lastQuery=null;
+const selectControls=[...document.querySelectorAll('select')].map(enhanceSelect);
 function message(text,success=false){$('connection-message').textContent=text;$('connection-message').hidden=!text;$('connection-message').classList.toggle('success',success);}
 async function api(path,method='GET',body){
   return authRequest('/api/connections/'+path,{method,body});
@@ -31,6 +33,7 @@ function updateFields(){
   if(pages.disabled&&resource==='pages'){$('live-resource').value='accounts';updateFields();}
   next=null;$('live-next').hidden=true;
   $('result-meta').textContent='';$('live-source').textContent='CHƯA ĐỌC';$('live-result').textContent='Chọn dữ liệu rồi bấm Đọc API.';
+  selectControls.forEach(control=>control.sync());
 }
 async function read(query){
   next=null;$('live-next').hidden=true;$('account-suggestions').replaceChildren();$('live-result').textContent='Đang gọi nền tảng…';
