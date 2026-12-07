@@ -4,6 +4,8 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 root=Path(__file__).resolve().parents[1]
+screenshots=root/'screenshots'
+screenshots.mkdir(exist_ok=True)
 with sync_playwright() as p:
     browser=p.chromium.launch(channel='msedge',headless=True)
     page=browser.new_page(viewport={'width':1440,'height':1100})
@@ -16,7 +18,7 @@ with sync_playwright() as p:
         page.locator(f'.platform-hero.{platform}').wait_for()
         assert page.locator('.platform-kpis .kpi').count()==4
         assert page.locator('[data-drill]').count()>0
-        page.screenshot(path=str(root/f'poc-{platform}.png'),full_page=True)
+        page.screenshot(path=str(screenshots/f'poc-{platform}.png'),full_page=True)
         page.locator('[data-drill]').first.click()
         assert page.locator('[data-ptab=adsets]').get_attribute('aria-selected')=='true'
         assert page.locator('[data-reset-campaign]').count()==1
@@ -55,7 +57,7 @@ with sync_playwright() as p:
     page.locator('.platform-hero.facebook').wait_for()
     assert page.locator('[data-drill]').count()>0
     page.set_viewport_size({'width':390,'height':844})
-    page.screenshot(path=str(root/'poc-facebook-mobile.png'),full_page=True)
+    page.screenshot(path=str(screenshots/'poc-facebook-mobile.png'),full_page=True)
     assert not page.evaluate('document.documentElement.scrollWidth>innerWidth')
     page.locator('nav [data-view=overview]').click()
     page.wait_for_function("document.querySelector('#view-overview').hidden===false && !document.querySelector('#export').disabled")

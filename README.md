@@ -72,7 +72,7 @@ npm test
 python test/browser_smoke.py
 ```
 
-Kiểm tra trình duyệt cần Python Playwright và Microsoft Edge. Bao gồm báo cáo, bằng chứng, tài chính, bộ lọc, vai trò, bố cục desktop/mobile và tải báo cáo. Ảnh xem trước: `poc-desktop.png`, `poc-finance.png`, `poc-mobile.png`.
+Kiểm tra trình duyệt cần Python Playwright và Microsoft Edge. Bao gồm báo cáo, bằng chứng, tài chính, bộ lọc, vai trò, bố cục desktop/mobile và tải báo cáo. Ảnh xem trước được lưu vào thư mục `screenshots/`, đã loại khỏi Git bằng `.gitignore`.
 
 ## Mã nguồn
 

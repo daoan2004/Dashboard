@@ -4,6 +4,8 @@ import os
 from playwright.sync_api import sync_playwright
 
 root = Path(__file__).resolve().parents[1]
+screenshots = root / 'screenshots'
+screenshots.mkdir(exist_ok=True)
 with sync_playwright() as p:
     browser = p.chromium.launch(headless=True, channel="msedge")
     page = browser.new_page(viewport={"width": 1440, "height": 1100}, device_scale_factor=1)
@@ -12,14 +14,14 @@ with sync_playwright() as p:
     page.goto(os.environ.get('POC_BASE_URL', 'http://127.0.0.1:3080'), wait_until="networkidle")
     page.locator("#kpis .kpi").first.wait_for()
     assert page.locator("#kpis .kpi").count() == 4
-    page.screenshot(path=str(root / "poc-desktop.png"), full_page=True)
+    page.screenshot(path=str(screenshots / "poc-desktop.png"), full_page=True)
     page.locator("#top-insights [data-evidence]").first.click()
     assert page.locator("#top-0").is_visible()
     assert page.locator("[data-view=assistant]").count() == 0
     page.locator("nav [data-view=finance]").click()
     assert page.locator("#finance-kpis .kpi").count() == 4
     assert page.locator("#account-rows tr").count() > 0
-    page.screenshot(path=str(root / "poc-finance.png"), full_page=True)
+    page.screenshot(path=str(screenshots / "poc-finance.png"), full_page=True)
     page.locator("#stream-trigger").click()
     assert page.locator("#stream-trigger").get_attribute("aria-expanded") == "true"
     page.locator("#stream-trigger").press("ArrowDown")
@@ -48,7 +50,7 @@ with sync_playwright() as p:
     assert page.locator("#stream").input_value() == "Ads"
     page.set_viewport_size({"width": 390, "height": 844})
     page.locator("nav [data-view=overview]").click()
-    page.screenshot(path=str(root / "poc-mobile.png"), full_page=True)
+    page.screenshot(path=str(screenshots / "poc-mobile.png"), full_page=True)
     assert not page.evaluate("document.documentElement.scrollWidth > innerWidth"), "Mobile layout overflows"
     page.locator("#product-trigger").click()
     menu = page.locator("#product-menu").bounding_box()
